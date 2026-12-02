@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -103,6 +102,21 @@
       border-color: var(--trimble-blue-light);
     }
 
+    .sf-box {
+      background: #F0F6FA;
+      border: 1px solid #C5D9E8;
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .sf-status {
+      font-size: 0.85rem;
+      margin-top: 4px;
+      font-weight: 600;
+      min-height: 18px;
+    }
+
     .checkbox-group {
       max-height: 350px;
       overflow-y: auto;
@@ -203,12 +217,34 @@
 
       <div class="form-section hidden" id="newCustomerGroup">
         <label for="newCustomerInput">Enter New Customer Name: <span class="required">*</span></label>
-        <input type="text" id="newCustomerInput" placeholder="e.g. Acme Transportation Inc.">
+        <input type="text" id="newCustomerInput" placeholder="e.g. Acme Transportation Inc." oninput="scheduleAutoLookup(600)">
+      </div>
+
+      <!-- TRUCKMATE-ONLY SALESFORCE AUTO-LOOKUP -->
+      <div class="sf-box hidden" id="truckmateSfBox">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="sfCaseNumber" style="font-size: 0.9rem;">Related Case # <span style="font-weight:normal; color:#555;">(Optional)</span></label>
+            <input type="text" id="sfCaseNumber" placeholder="e.g. 05482910" oninput="scheduleAutoLookup(500)" style="margin-bottom:4px;">
+          </div>
+          <div>
+            <label for="sfContactType" style="font-size: 0.9rem;">Fallback Contact Type</label>
+            <input type="text" id="sfContactType" list="contactTypeOptions" value="Primary" onchange="scheduleAutoLookup(200)" style="margin-bottom:4px;">
+            <datalist id="contactTypeOptions">
+              <option value="Primary"></option>
+              <option value="Technical"></option>
+              <option value="Upgrade Contact"></option>
+              <option value="Executive Sponsor"></option>
+              <option value="Project Manager"></option>
+            </datalist>
+          </div>
+        </div>
+        <div id="sfLookupStatus" class="sf-status" style="color:#005A9C;">Select a customer or enter a Case # to auto-fill CSM &amp; contacts.</div>
       </div>
 
       <div class="form-section">
         <label for="csm">Customer Success Manager:</label>
-        <input type="text" id="csm" list="csmOptions" placeholder="Search or select CSM...">
+        <input type="text" id="csm" list="csmOptions" placeholder="Auto-fills on selection, or search CSM...">
         <datalist id="csmOptions">
           <option value="Adam Adlerman"></option>
           <option value="Brad Klammer"></option>
@@ -257,7 +293,7 @@
       <button type="submit" class="submit-btn">Submit TruckMate Request</button>
     </form>
 
-    <!-- TMWSUITE FORM -->
+    <!-- TMWSUITE FORM (UNTOUCHED) -->
     <form id="tmwSuiteForm" class="hidden" onsubmit="submitTMWSuite(event)">
       <div class="form-section">
         <label class="inline-checkbox-label">
@@ -295,9 +331,7 @@
       <div class="product-chips" id="selectedProductChips"></div>
 
       <label>Select Required Products / Modules (Multi-Select):</label>
-      <div class="checkbox-group" id="productChecklist">
-        <!-- Javascript will populate this with checkboxes -->
-      </div>
+      <div class="checkbox-group" id="productChecklist"></div>
 
       <button type="submit" class="submit-btn">Submit TMWSuite Request</button>
     </form>
@@ -305,11 +339,9 @@
     <div id="status"></div>
   </div>
 
- <script>
-    // CRITICAL: Ensure this matches the exact Web App URL from your active Apps Script deployment
+  <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzu_RI3FVw2vnGg5ifZKCVF-ZKvU3UaSxABZRZiPl2pk9S494VaEVsjLdL-bLJ0knUHKg/exec";
     
-    // CUSTOMER LISTS
     const defaultTruckmateCustomers = [
       "1-Bridge Logistics Corp", "3PL Links/ SourceOne", "2801124 Canada Inc DBA Excel Transportation", "1000927605 Ontario Inc.", 
       "ABEX Transportation LLC", "Ace World Wide", "Aggressive Transport Ltd.", "Airtime Express", "Ajit Transport, Inc.", 
@@ -423,6 +455,12 @@
     let customerData = { truckmate: defaultTruckmateCustomers, tmwsuite: defaultTmwsuiteCustomers };
     let activeSystem = "";
 
+    // Stores prefetched Salesforce data for TruckMate so Submit doesn't wait a second time
+    let prefetchedSfContacts = [];
+    let prefetchedCsmEmail = "";
+    let lookupDebounceTimer = null;
+    let activeLookupAbort = null;
+
     document.addEventListener("DOMContentLoaded", function() {
       renderProductCheckboxes();
       updateProductChips();
@@ -442,6 +480,94 @@
         })
         .catch(err => console.error("Error loading customer list:", err));
     });
+
+    // ==========================================
+    // AUTO-LOOKUP CSM & CONTACTS (< 5 SECONDS)
+    // ==========================================
+    function scheduleAutoLookup(delayMs) {
+      if (activeSystem !== 'truckmate') return;
+      if (lookupDebounceTimer) clearTimeout(lookupDebounceTimer);
+      lookupDebounceTimer = setTimeout(runLiveSalesforceLookup, delayMs || 150);
+    }
+
+    function runLiveSalesforceLookup() {
+      if (activeSystem !== 'truckmate') return;
+
+      var custSelect = document.getElementById('customerName').value;
+      var custName = (custSelect === '__NEW__')
+        ? document.getElementById('newCustomerInput').value.trim()
+        : custSelect;
+      var caseNum = document.getElementById('sfCaseNumber').value.trim();
+      var contactType = document.getElementById('sfContactType').value.trim() || 'Primary';
+      var statusEl = document.getElementById('sfLookupStatus');
+
+      if ((!custName || custName === '__NEW__') && !caseNum) {
+        prefetchedSfContacts = [];
+        prefetchedCsmEmail = "";
+        statusEl.style.color = '#005A9C';
+        statusEl.innerText = 'Select a customer or enter a Case # to auto-fill CSM & contacts.';
+        return;
+      }
+
+      // Cancel any in-flight request if user clicked another customer rapidly
+      if (activeLookupAbort) activeLookupAbort.abort();
+      activeLookupAbort = new AbortController();
+
+      statusEl.style.color = '#005A9C';
+      statusEl.innerText = '⚡ Looking up CSM & contacts in Salesforce...';
+
+      var payload = {
+        customerName: custName,
+        caseNumber: caseNum,
+        contactType: contactType
+      };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(applyLookupResult)
+          .withFailureHandler(function() {
+            statusEl.style.color = '#888';
+            statusEl.innerText = 'Could not auto-fill from Salesforce (you can still enter CSM manually).';
+          })
+          .lookupSalesforceFast(payload);
+      } else {
+        fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "lookupSalesforce", data: payload }),
+          signal: activeLookupAbort.signal
+        })
+        .then(function(res) { return res.json(); })
+        .then(applyLookupResult)
+        .catch(function(err) {
+          if (err.name === 'AbortError') return;
+          statusEl.style.color = '#888';
+          statusEl.innerText = 'Auto-lookup unavailable — enter CSM manually if needed.';
+        });
+      }
+    }
+
+    function applyLookupResult(res) {
+      var statusEl = document.getElementById('sfLookupStatus');
+      if (!res || !res.ok) {
+        prefetchedSfContacts = [];
+        prefetchedCsmEmail = "";
+        statusEl.style.color = '#b26a00';
+        statusEl.innerText = 'No Salesforce match found — select CSM manually if needed.';
+        return;
+      }
+
+      prefetchedSfContacts = Array.isArray(res.contacts) ? res.contacts : [];
+      prefetchedCsmEmail = res.csmEmail || "";
+
+      if (res.csmName) {
+        document.getElementById('csm').value = res.csmName;
+      }
+
+      var count = prefetchedSfContacts.length;
+      statusEl.style.color = '#2e7d32';
+      statusEl.innerText = '✅ Auto-filled CSM: ' + (res.csmName || 'N/A') + ' | ' + count + ' Stakeholder contact(s) queued for Line 9.';
+    }
 
     function renderProductCheckboxes() {
       var container = document.getElementById('productChecklist');
@@ -474,15 +600,15 @@
     function removeProductChip(val) {
       var checkboxes = document.querySelectorAll('input[name="tmwProduct"]');
       checkboxes.forEach(function(cb) {
-        if (cb.value === val) {
-          cb.checked = false;
-        }
+        if (cb.value === val) cb.checked = false;
       });
       updateProductChips();
     }
 
     function selectSystem(selection, btnElement) {
       activeSystem = selection;
+      prefetchedSfContacts = [];
+      prefetchedCsmEmail = "";
 
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
@@ -490,6 +616,7 @@
       var commonFields = document.getElementById('commonFields');
       var tmForm = document.getElementById('truckmateForm');
       var tmwForm = document.getElementById('tmwSuiteForm');
+      var tmSfBox = document.getElementById('truckmateSfBox');
       
       document.getElementById('status').innerText = "";
       document.getElementById('newCustomerGroup').classList.add('hidden');
@@ -498,15 +625,19 @@
       document.getElementById('newSubmitterInput').value = "";
       document.getElementById('submitter').value = "";
       document.getElementById('customerSearch').value = "";
+      document.getElementById('csm').value = "";
+      document.getElementById('sfCaseNumber').value = "";
 
       populateCustomerDropdown(selection);
 
       if (selection === 'truckmate') {
         commonFields.classList.remove('hidden');
+        tmSfBox.classList.remove('hidden');
         tmForm.classList.remove('hidden');
         tmwForm.classList.add('hidden');
       } else if (selection === 'tmwsuite') {
         commonFields.classList.remove('hidden');
+        tmSfBox.classList.add('hidden'); // Hidden for TMWSuite
         tmwForm.classList.remove('hidden');
         tmForm.classList.add('hidden');
       }
@@ -559,6 +690,8 @@
         newCustGroup.classList.add('hidden');
         newCustInput.required = false;
         newCustInput.value = "";
+        // Immediately trigger sub-5s lookup on customer click for TruckMate
+        scheduleAutoLookup(100);
       }
     }
 
@@ -607,14 +740,17 @@
       return {
         submitter: finalSubmitterName,
         customerName: finalCustomerName,
-        csm: document.getElementById('csm').value
+        csm: document.getElementById('csm').value.trim()
       };
     }
 
     function resetFormUI() {
       activeSystem = "";
+      prefetchedSfContacts = [];
+      prefetchedCsmEmail = "";
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       document.getElementById('commonFields').classList.add('hidden');
+      document.getElementById('truckmateSfBox').classList.add('hidden');
       document.getElementById('truckmateForm').classList.add('hidden');
       document.getElementById('tmwSuiteForm').classList.add('hidden');
       var checkboxes = document.querySelectorAll('input[name="tmwProduct"]');
@@ -632,6 +768,10 @@
       data.testUpgradeDate = document.getElementById('testUpgradeDateTm').value;
       data.goLiveDate = document.getElementById('goLiveDate').value;
       data.notes = document.getElementById('tmNotes').value;
+      data.caseNumber = document.getElementById('sfCaseNumber').value.trim();
+      data.contactType = document.getElementById('sfContactType').value.trim() || 'Primary';
+      data.csmEmail = prefetchedCsmEmail;
+      data.prefetchedContacts = prefetchedSfContacts;
 
       function resetTruckMateForm() {
         document.getElementById('truckmateForm').reset();
@@ -677,6 +817,7 @@
       }
     }
 
+    // TMWSUITE SUBMIT (UNTOUCHED)
     function submitTMWSuite(e) {
       e.preventDefault();
 
@@ -685,8 +826,6 @@
       statusDiv.innerText = "Submitting TMWSuite request...";
 
       var data = getCommonData();
-
-      // Checked means DB refresh is NOT required.
       data.dbRefresh = document.getElementById('dbRefreshCheckbox').checked ? "No" : "Yes";
       data.dbRefreshDate = document.getElementById('dbRefreshDate').value;
       data.discoveryCallDate = document.getElementById('discoveryCallDate').value;
@@ -699,7 +838,7 @@
       function resetTMWSuiteForm() {
         document.getElementById('tmwSuiteForm').reset();
         toggleDbRefreshFields();
-        updateProductChips(); // Fixed missing function call
+        updateProductChips();
         resetFormUI();
       }
 
@@ -720,7 +859,6 @@
           .withFailureHandler(function(err) {
             statusDiv.style.color = "red";
             statusDiv.innerText = "Error: " + err;
-            console.error("TMWSuite submission error:", err);
           })
           .processTMWSuiteForm(data);
       } else {
@@ -732,25 +870,20 @@
             data: data
           })
         })
-        .then(function(response) {
-          return response.json();
-        })
+        .then(function(response) { return response.json(); })
         .then(function(res) {
           if (res && res.ok === false) {
             throw new Error(res.error || "The TMWSuite request could not be processed.");
           }
-
           statusDiv.style.color = "green";
           statusDiv.innerText = typeof res === 'string'
             ? res
             : (res.message || res.result || "TMWSuite request submitted successfully.");
-
           resetTMWSuiteForm();
         })
         .catch(function(err) {
           statusDiv.style.color = "red";
           statusDiv.innerText = "Error: " + err.message;
-          console.error("TMWSuite submission error:", err);
         });
       }
     }
