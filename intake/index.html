@@ -511,7 +511,18 @@
       lookupDebounceTimer = setTimeout(runNotionCustomerLookup, delayMs || 100);
     }
 
-    function runNotionCustomerLookup() {
+    // ==========================================
+    // 1. INSTANT NOTION LOOKUP ON CUSTOMER SELECTION (< 1s)
+    // ==========================================
+    function scheduleNotionLookup(delayMs, csmOnly) {
+      if (activeSystem !== 'truckmate') return;
+      if (lookupDebounceTimer) clearTimeout(lookupDebounceTimer);
+      lookupDebounceTimer = setTimeout(function() {
+        runNotionCustomerLookup(Boolean(csmOnly));
+      }, delayMs || 100);
+    }
+
+    function runNotionCustomerLookup(csmOnly) {
       if (activeSystem !== 'truckmate') return;
 
       var custSelect = document.getElementById('customerName').value;
@@ -525,13 +536,29 @@
       if (activeLookupAbort) activeLookupAbort.abort();
       activeLookupAbort = new AbortController();
 
-      statusEl.style.color = '#005A9C';
-      statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
+      if (!csmOnly) {
+        statusEl.style.color = '#005A9C';
+        statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
+      }
 
       callAppsScriptEndpoint('lookupNotionFast', 'lookupNotion', { customerName: custName }, activeLookupAbort.signal)
         .then(function(res) {
           var foundContacts = Boolean(res && Array.isArray(res.contacts) && res.contacts.length > 0);
           var foundCsm = Boolean(res && res.csmName);
+
+          // Always fill CSM from Notion if available
+          if (foundCsm) {
+            document.getElementById('csm').value = res.csmName;
+            prefetchedCsmEmail = res.csmEmail || '';
+          }
+
+          // When triggered after a Salesforce Case refresh, keep the Salesforce Case contacts & status banner intact
+          if (csmOnly) {
+            if (foundCsm) {
+              statusEl.innerText += ' | CSM from Notion: ' + res.csmName;
+            }
+            return;
+          }
 
           if (foundContacts) {
             prefetchedSfContacts = res.contacts;
@@ -541,11 +568,6 @@
             document.getElementById('contactPhone').value = first.phone || '';
           } else {
             prefetchedSfContacts = [];
-          }
-
-          if (foundCsm) {
-            document.getElementById('csm').value = res.csmName;
-            prefetchedCsmEmail = res.csmEmail || '';
           }
 
           if (foundContacts || foundCsm) {
@@ -560,8 +582,10 @@
         })
         .catch(function(err) {
           if (err && err.name === 'AbortError') return;
-          statusEl.style.color = '#888';
-          statusEl.innerText = 'Notion lookup unavailable — enter details manually or refresh a Case #.';
+          if (!csmOnly) {
+            statusEl.style.color = '#888';
+            statusEl.innerText = 'Notion lookup unavailable — enter details manually or refresh a Case #.';
+          }
         });
     }
 
@@ -605,22 +629,6 @@
             return;
           }
 
-          // Auto-select matching customer in dropdown if found on the Case
-          if (res.matchedAccountName) {
-            var dropdown = document.getElementById('customerName');
-            var targetLower = res.matchedAccountName.toLowerCase();
-            for (var i = 0; i < dropdown.options.length; i++) {
-              var optVal = dropdown.options[i].value;
-              if (optVal && optVal !== '__NEW__' && (optVal.toLowerCase() === targetLower || optVal.toLowerCase().indexOf(targetLower) > -1 || targetLower.indexOf(optVal.toLowerCase()) > -1)) {
-                dropdown.value = optVal;
-                document.getElementById('newCustomerGroup').classList.add('hidden');
-                // Also pull CSM from Notion for this matched account
-                scheduleNotionLookup(50);
-                break;
-              }
-            }
-          }
-
           // Update Customer Contact fields from the Salesforce Case
           if (Array.isArray(res.contacts) && res.contacts.length > 0) {
             prefetchedSfContacts = res.contacts;
@@ -634,6 +642,21 @@
           var subjNote = res.subject ? ' (' + res.subject + ')' : '';
           statusEl.style.color = '#2e7d32';
           statusEl.innerText = '✅ Case #' + (res.caseNumber || caseNum) + subjNote + ownerNote + ' refreshed.';
+
+          // Auto-select matching customer in dropdown and pull ONLY the CSM from Notion (preserving Case contacts)
+          if (res.matchedAccountName) {
+            var dropdown = document.getElementById('customerName');
+            var targetLower = res.matchedAccountName.toLowerCase();
+            for (var i = 0; i < dropdown.options.length; i++) {
+              var optVal = dropdown.options[i].value;
+              if (optVal && optVal !== '__NEW__' && (optVal.toLowerCase() === targetLower || optVal.toLowerCase().indexOf(targetLower) > -1 || targetLower.indexOf(optVal.toLowerCase()) > -1)) {
+                dropdown.value = optVal;
+                document.getElementById('newCustomerGroup').classList.add('hidden');
+                scheduleNotionLookup(50, true);
+                break;
+              }
+            }
+          }
         })
         .catch(function(err) {
           if (lookupBtn) {
