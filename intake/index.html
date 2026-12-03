@@ -221,26 +221,15 @@
       </div>
 
       <!-- TRUCKMATE-ONLY SALESFORCE AUTO-LOOKUP -->
-      <div class="sf-box hidden" id="truckmateSfBox">
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-          <div>
-            <label for="sfCaseNumber" style="font-size: 0.9rem;">Related Case # <span style="font-weight:normal; color:#555;">(Optional)</span></label>
-            <input type="text" id="sfCaseNumber" placeholder="e.g. 05482910" oninput="scheduleAutoLookup(500)" style="margin-bottom:4px;">
-          </div>
-          <div>
-            <label for="sfContactType" style="font-size: 0.9rem;">Fallback Contact Type</label>
-            <input type="text" id="sfContactType" list="contactTypeOptions" value="Primary" onchange="scheduleAutoLookup(200)" style="margin-bottom:4px;">
-            <datalist id="contactTypeOptions">
-              <option value="Primary"></option>
-              <option value="Technical"></option>
-              <option value="Upgrade Contact"></option>
-              <option value="Executive Sponsor"></option>
-              <option value="Project Manager"></option>
-            </datalist>
-          </div>
-        </div>
-        <div id="sfLookupStatus" class="sf-status" style="color:#005A9C;">Select a customer or enter a Case # to auto-fill CSM &amp; contacts.</div>
-      </div>
+     <!-- TRUCKMATE-ONLY SALESFORCE / NOTION AUTO-LOOKUP -->
+   <div class="sf-box hidden" id="truckmateSfBox">
+     <label for="sfCaseNumber" style="font-size: 0.9rem;">Related Salesforce Case # <span style="font-weight:normal; color:#555;">(Optional — leave blank to pull contacts from Notion)</span></label>
+     <div style="display:flex; gap:8px;">
+       <input type="text" id="sfCaseNumber" placeholder="e.g. 02416836" oninput="scheduleAutoLookup(500)" style="margin-bottom:4px;">
+       <button type="button" onclick="runLiveSalesforceLookup()" style="background:#005A9C; color:#fff; border:none; border-radius:4px; padding:0 14px; height:38px; cursor:pointer; font-weight:600; white-space:nowrap;">Lookup</button>
+     </div>
+     <div id="sfLookupStatus" class="sf-status" style="color:#005A9C;">Select a customer or enter a Case # to auto-fill CSM &amp; contacts.</div>
+   </div>
 
       <div class="form-section">
         <label for="csm">Customer Success Manager:</label>
@@ -519,7 +508,6 @@
       var payload = {
         customerName: custName,
         caseNumber: caseNum,
-        contactType: contactType
       };
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
@@ -547,27 +535,28 @@
       }
     }
 
-    function applyLookupResult(res) {
-      var statusEl = document.getElementById('sfLookupStatus');
-      if (!res || !res.ok) {
-        prefetchedSfContacts = [];
-        prefetchedCsmEmail = "";
-        statusEl.style.color = '#b26a00';
-        statusEl.innerText = 'No Salesforce match found — select CSM manually if needed.';
-        return;
-      }
+   function applyLookupResult(res) {
+   var statusEl = document.getElementById('sfLookupStatus');
+   if (!res || !res.ok) {
+     prefetchedSfContacts = [];
+     prefetchedCsmEmail = "";
+     statusEl.style.color = '#b26a00';
+     statusEl.innerText = 'No matching Salesforce/Notion contacts found — select CSM manually if needed.';
+     return;
+   }
 
-      prefetchedSfContacts = Array.isArray(res.contacts) ? res.contacts : [];
-      prefetchedCsmEmail = res.csmEmail || "";
+   prefetchedSfContacts = Array.isArray(res.contacts) ? res.contacts : [];
+   prefetchedCsmEmail = res.csmEmail || "";
 
-      if (res.csmName) {
-        document.getElementById('csm').value = res.csmName;
-      }
+   if (res.csmName) {
+     document.getElementById('csm').value = res.csmName;
+   }
 
-      var count = prefetchedSfContacts.length;
-      statusEl.style.color = '#2e7d32';
-      statusEl.innerText = '✅ Auto-filled CSM: ' + (res.csmName || 'N/A') + ' | ' + count + ' Stakeholder contact(s) queued for Line 9.';
-    }
+   var count = prefetchedSfContacts.length;
+   var ownerNote = res.caseOwnerName ? ' | Case Owner: ' + res.caseOwnerName : '';
+   statusEl.style.color = '#2e7d32';
+   statusEl.innerText = '✅ CSM: ' + (res.csmName || 'N/A') + ownerNote + ' | ' + count + ' Stakeholder contact(s) from ' + (res.contactSource || 'Salesforce') + ' queued for Line 9.';
+ }
 
     function renderProductCheckboxes() {
       var container = document.getElementById('productChecklist');
@@ -769,7 +758,6 @@
       data.goLiveDate = document.getElementById('goLiveDate').value;
       data.notes = document.getElementById('tmNotes').value;
       data.caseNumber = document.getElementById('sfCaseNumber').value.trim();
-      data.contactType = document.getElementById('sfContactType').value.trim() || 'Primary';
       data.csmEmail = prefetchedCsmEmail;
       data.prefetchedContacts = prefetchedSfContacts;
 
