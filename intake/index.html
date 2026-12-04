@@ -221,7 +221,7 @@
         <input type="text" id="newCustomerInput" placeholder="e.g. Acme Transportation Inc." oninput="scheduleNotionLookup(600)">
       </div>
 
-      <!-- TRUCKMATE-ONLY SALESFORCE CASE # LOOKUP + CUSTOMER CONTACT BOXES -->
+      <!-- TRUCKMATE-ONLY SALESFORCE CASE # LOOKUP + CUSTOMER CONTACT + MANUAL TASK IDs -->
       <div class="sf-box hidden" id="truckmateSfBox">
         <label for="sfCaseNumber" style="font-size: 0.9rem;">Salesforce Case # <span style="font-weight:normal; color:#555;">(Optional — enter Case # to refresh/pull Case Contact &amp; Account from Salesforce)</span></label>
         <div style="display:flex; gap:8px; margin-bottom:6px;">
@@ -243,6 +243,19 @@
               <input type="text" id="contactPhone" placeholder="Contact Phone" style="margin-bottom:0;">
             </div>
           </div>
+        </div>
+
+        <div style="border-top: 1px solid #C5D9E8; padding-top: 12px; margin-top: 12px;">
+          <label style="font-size: 0.9rem; margin-bottom: 8px;">Notion Upgrade Task IDs <span style="font-weight:normal; color:#555;">(Optional — enter manually to auto-fill Test/Go-Live dates &amp; link Calendar sync)</span>:</label>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div>
+              <input type="text" id="testTaskIdInput" placeholder="Test Task ID (e.g. TUG-TM8-488)" onchange="lookupTaskDate('test')" style="margin-bottom:0;">
+            </div>
+            <div>
+              <input type="text" id="prodTaskIdInput" placeholder="Prod Task ID (e.g. TUG-TM8-489)" onchange="lookupTaskDate('prod')" style="margin-bottom:0;">
+            </div>
+          </div>
+          <div id="taskIdLookupStatus" class="sf-status" style="color:#005A9C; margin-top:6px;"></div>
         </div>
       </div>
 
@@ -492,8 +505,6 @@
 
     let prefetchedSfContacts = [];
     let prefetchedCsmEmail = "";
-    let prefetchedTestTaskId = "";
-    let prefetchedProdTaskId = "";
     let lookupDebounceTimer = null;
     let activeLookupAbort = null;
 
@@ -537,7 +548,7 @@
     }
 
     // ==========================================
-    // 1. INSTANT NOTION LOOKUP ON CUSTOMER SELECTION (< 1s)
+    // 1. INSTANT NOTION LOOKUP ON CUSTOMER SELECTION (CONTACT & CSM ONLY)
     // ==========================================
     function scheduleNotionLookup(delayMs, csmOnly) {
       if (activeSystem !== 'truckmate') return;
@@ -563,7 +574,7 @@
 
       if (!csmOnly) {
         statusEl.style.color = '#005A9C';
-        statusEl.innerText = '⚡ Loading Contact, CSM & Task IDs from Notion...';
+        statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
       }
 
       callAppsScriptEndpoint('lookupNotionFast', 'lookupNotion', { customerName: custName }, activeLookupAbort.signal)
@@ -571,18 +582,11 @@
           var foundContacts = Boolean(res && Array.isArray(res.contacts) && res.contacts.length > 0);
           var foundCsm = Boolean(res && res.csmName);
 
-          if (res) {
-            prefetchedTestTaskId = res.testTaskId || '';
-            prefetchedProdTaskId = res.prodTaskId || '';
-          }
-
-          // Always fill CSM from Notion if available
           if (foundCsm) {
             document.getElementById('csm').value = res.csmName;
             prefetchedCsmEmail = res.csmEmail || '';
           }
 
-          // When triggered after a Salesforce Case refresh, keep the Salesforce Case contacts & status banner intact
           if (csmOnly) {
             if (foundCsm) {
               statusEl.innerText += ' | CSM from Notion: ' + res.csmName;
@@ -600,16 +604,11 @@
             prefetchedSfContacts = [];
           }
 
-          var taskNotes = [];
-          if (prefetchedTestTaskId) taskNotes.push('Test: ' + prefetchedTestTaskId);
-          if (prefetchedProdTaskId) taskNotes.push('Prod: ' + prefetchedProdTaskId);
-          var taskSuffix = taskNotes.length ? ' | ' + taskNotes.join(', ') : '';
-
-          if (foundContacts || foundCsm || taskNotes.length > 0) {
+          if (foundContacts || foundCsm) {
             statusEl.style.color = '#2e7d32';
             statusEl.innerText = '✅ Loaded from Notion — Contact: ' +
               (foundContacts ? res.contacts[0].name : 'None listed') +
-              ' | CSM: ' + (foundCsm ? res.csmName : 'Not set') + taskSuffix;
+              ' | CSM: ' + (foundCsm ? res.csmName : 'Not set');
           } else {
             statusEl.style.color = '#b26a00';
             statusEl.innerText = 'No Notion Contact/CSM found — enter manually or refresh a Salesforce Case #.';
@@ -625,7 +624,42 @@
     }
 
     // ==========================================
-    // 2. REFRESH SALESFORCE CASE # ONLY (NO CSM LOOKUP)
+    // 2. MANUAL TASK ID ENTRY -> AUTO-FILL TEST OR PROD DATE
+    // ==========================================
+    function lookupTaskDate(slot) {
+      var inputId = (slot === 'test') ? 'testTaskIdInput' : 'prodTaskIdInput';
+      var dateInputId = (slot === 'test') ? 'testUpgradeDateTm' : 'goLiveDate';
+      var label = (slot === 'test') ? 'Test Upgrade Date' : 'Go-Live Date';
+      var taskId = document.getElementById(inputId).value.trim().toUpperCase();
+      var statusEl = document.getElementById('taskIdLookupStatus');
+
+      if (!taskId) {
+        statusEl.innerText = '';
+        return;
+      }
+
+      statusEl.style.color = '#005A9C';
+      statusEl.innerText = '⚡ Looking up ' + taskId + ' to auto-fill ' + label + '...';
+
+      callAppsScriptEndpoint('lookupUpgradeTaskDateFast', 'lookupUpgradeTaskDate', { taskId: taskId })
+        .then(function(res) {
+          if (res && res.ok && res.date) {
+            document.getElementById(dateInputId).value = res.date;
+            statusEl.style.color = '#2e7d32';
+            statusEl.innerText = '✅ ' + taskId + ' (' + res.source + ') → Auto-filled ' + label + ': ' + res.date;
+          } else {
+            statusEl.style.color = '#b26a00';
+            statusEl.innerText = 'ℹ ' + taskId + ' saved for Calendar sync (no date set in Notion yet — enter date below).';
+          }
+        })
+        .catch(function() {
+          statusEl.style.color = '#888';
+          statusEl.innerText = 'Task ID ' + taskId + ' will be saved to Config.';
+        });
+    }
+
+    // ==========================================
+    // 3. REFRESH SALESFORCE CASE # ONLY (NO CSM LOOKUP)
     // ==========================================
     function refreshSalesforceCase() {
       if (activeSystem !== 'truckmate') return;
@@ -664,7 +698,6 @@
             return;
           }
 
-          // Update Customer Contact fields from the Salesforce Case
           if (Array.isArray(res.contacts) && res.contacts.length > 0) {
             prefetchedSfContacts = res.contacts;
             var first = res.contacts[0];
@@ -678,7 +711,6 @@
           statusEl.style.color = '#2e7d32';
           statusEl.innerText = '✅ Case #' + (res.caseNumber || caseNum) + subjNote + ownerNote + ' refreshed.';
 
-          // Auto-select matching customer in dropdown and pull ONLY the CSM/Task IDs from Notion (preserving Case contacts)
           if (res.matchedAccountName) {
             var dropdown = document.getElementById('customerName');
             var targetLower = res.matchedAccountName.toLowerCase();
@@ -744,8 +776,6 @@
       activeSystem = selection;
       prefetchedSfContacts = [];
       prefetchedCsmEmail = "";
-      prefetchedTestTaskId = "";
-      prefetchedProdTaskId = "";
 
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
@@ -768,6 +798,9 @@
       document.getElementById('contactName').value = "";
       document.getElementById('contactEmail').value = "";
       document.getElementById('contactPhone').value = "";
+      document.getElementById('testTaskIdInput').value = "";
+      document.getElementById('prodTaskIdInput').value = "";
+      document.getElementById('taskIdLookupStatus').innerText = "";
 
       populateCustomerDropdown(selection);
 
@@ -888,8 +921,6 @@
       activeSystem = "";
       prefetchedSfContacts = [];
       prefetchedCsmEmail = "";
-      prefetchedTestTaskId = "";
-      prefetchedProdTaskId = "";
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       document.getElementById('commonFields').classList.add('hidden');
       document.getElementById('truckmateSfBox').classList.add('hidden');
@@ -898,6 +929,9 @@
       document.getElementById('contactName').value = "";
       document.getElementById('contactEmail').value = "";
       document.getElementById('contactPhone').value = "";
+      document.getElementById('testTaskIdInput').value = "";
+      document.getElementById('prodTaskIdInput').value = "";
+      document.getElementById('taskIdLookupStatus').innerText = "";
       var checkboxes = document.querySelectorAll('input[name="tmwProduct"]');
       checkboxes.forEach(function(cb) { cb.checked = false; });
       updateProductChips();
@@ -987,8 +1021,8 @@
       data.contactPhone = document.getElementById('contactPhone').value.trim();
       data.csmEmail = prefetchedCsmEmail;
       data.prefetchedContacts = prefetchedSfContacts;
-      data.testTaskId = prefetchedTestTaskId;
-      data.prodTaskId = prefetchedProdTaskId;
+      data.testTaskId = document.getElementById('testTaskIdInput').value.trim().toUpperCase();
+      data.prodTaskId = document.getElementById('prodTaskIdInput').value.trim().toUpperCase();
 
       function restoreBtn() {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Submit TruckMate Request"; }
@@ -1051,7 +1085,7 @@
   </script>
 
   <div style="position: fixed; bottom: 5px; right: 10px; font-size: 10px; color: #d32f2f; font-family: monospace; z-index: 9999;">
-    PROD v.TUG.12.03.26
+    PROD v.TUG.12.04.26
   </div>
 </body>
 </html>
