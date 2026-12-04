@@ -55,6 +55,9 @@ body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f4f6f9;
 .quick-link-card.action-card p { color: #e3f2fd; font-size: 0.95rem; }
 .quick-link-card.action-card:hover { background:#1565c0; }
 
+.quick-link-card.uat-card { border: 2px solid #2e7d32; }
+.quick-link-card.uat-card h4 { color: #2e7d32; }
+
 .diag-box{background:#FFF3CD;border:1px solid #FBBF24;color:#92400E;padding:12px;border-radius:6px;margin-bottom:16px;display:none;font-family:monospace;font-size:0.85rem;white-space:pre-wrap}
 .error-state{background:#ffebee;color:#c62828;padding:16px;border-radius:8px;margin-bottom:16px;display:none}
 
@@ -92,6 +95,9 @@ tr:hover{background:#f9fafb}
 .btn-cancel { background: #e0e0e0; color: #333; border: none; padding: 12px 24px; border-radius: 6px; font-size: 1rem; font-weight: bold; cursor: pointer; }
 .btn-cancel:hover { background: #d5d5d5; }
 .modal-actions { display: flex; gap: 12px; margin-top: 8px; }
+
+.raid-filter-btn { padding: 8px 16px; font-size: 0.88rem; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: #e0e0e0; color: #333; transition: background 0.15s; }
+.raid-filter-btn.active { background: #0D2B6B; color: #fff; }
 
 .raid-form-msg{padding:12px;border-radius:6px;margin-top:16px;display:none; font-weight: 500;}
 .raid-form-msg.success{display:block;background:#e8f5e9;color:#2e7d32}
@@ -230,6 +236,17 @@ tr:hover{background:#f9fafb}
   </div>
 </div>
 
+<div class="modal-overlay" id="uatModal">
+  <div class="modal-content" style="max-width: 900px; width: 94%; padding: 22px;">
+    <span class="modal-close" onclick="closeUatModal()">×</span>
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; padding-right:28px;">
+      <h3 style="margin:0;">📅 Book a UAT Check-In Call</h3>
+      <a href="https://calendar.app.google/HpkVLgeqQsNAdseZA" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem; color:#1976d2; font-weight:600; text-decoration:none;">Open Booking Page in New Tab ↗</a>
+    </div>
+    <div id="uatIframeContainer" style="width:100%; min-height:600px; border:1px solid #e5e7eb; border-radius:6px; overflow:hidden; background:#fafafa;"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="feedbackModal">
   <div class="modal-content" style="max-width: 450px;">
     <span class="modal-close" onclick="closeFeedbackModal()">×</span>
@@ -279,6 +296,10 @@ tr:hover{background:#f9fafb}
 <div class="quick-link-card action-card" onclick="openModal()">
   <h4>Submit an Issue</h4>
   <p>Report a new risk, action, issue, or decision directly to the project team</p>
+</div>
+<div class="quick-link-card uat-card" onclick="openUatModal()">
+  <h4>📅 Book a UAT Call</h4>
+  <p>Schedule your UAT check-in call directly on our project calendar</p>
 </div>
 <div class="quick-link-card" onclick="showTab('raid')"><h4>RAID Log</h4><p>View active risks, actions, issues, and decisions</p></div>
 <div class="quick-link-card" onclick="showTab('plan')"><h4>Project Plan</h4><p>View the high-level project timeline</p></div>
@@ -340,7 +361,12 @@ tr:hover{background:#f9fafb}
 </div>
 
 <div class="tab" id="tab-raid">
-  <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+      <button type="button" class="raid-filter-btn active" onclick="filterRaidRows('all', this)">All Items</button>
+      <button type="button" class="raid-filter-btn" onclick="filterRaidRows('open', this)">Open / In Progress</button>
+      <button type="button" class="raid-filter-btn" onclick="filterRaidRows('high', this)">High Priority</button>
+    </div>
     <button onclick="openModal()" class="btn-primary">+ Submit an Issue</button>
   </div>
   <div class="diag-box" id="raidDiag"></div>
@@ -372,6 +398,7 @@ tr:hover{background:#f9fafb}
 
 <script>
 var tabsLoaded = {home:false, raid:false, plan:false, contacts:false};
+var currentRaidFilter = 'all';
 
 function hidePortalLoader() {
   var loader = document.getElementById('portalLoader');
@@ -507,6 +534,17 @@ function resetModalForm() {
   document.getElementById('raidFormMsg').style.display = 'none';
 }
 
+function openUatModal() {
+  var container = document.getElementById('uatIframeContainer');
+  if (container && !container.querySelector('iframe')) {
+    container.innerHTML = '<iframe src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ0dOclipDQh4AJajqgNkn7fcJHxpSFUsB__qdEztKfOVHLVTTwK1MVs6mMO5S59UEzSeYFR-FdL?gv=true" style="border: 0" width="100%" height="600" frameborder="0"></iframe>';
+  }
+  document.getElementById('uatModal').style.display = 'flex';
+}
+function closeUatModal() {
+  document.getElementById('uatModal').style.display = 'none';
+}
+
 function openFeedbackModal() { 
   document.getElementById('feedbackModal').style.display = 'flex'; 
   document.getElementById('feedbackStatus').style.display = 'none';
@@ -583,6 +621,28 @@ function loadRaid(forceReload) {
     }
     container.innerHTML = '<div class="error-state" style="display:block">Failed to load RAID data.</div>';
   }, forceReload);
+}
+
+function filterRaidRows(mode, btn) {
+  currentRaidFilter = mode || 'all';
+  document.querySelectorAll('.raid-filter-btn').forEach(function(b) {
+    b.classList.remove('active');
+  });
+  if (btn) {
+    btn.classList.add('active');
+  }
+
+  var rows = document.querySelectorAll('#raidTableContainer tbody tr');
+  rows.forEach(function(tr) {
+    var text = (tr.textContent || '').toLowerCase();
+    if (currentRaidFilter === 'all') {
+      tr.style.display = '';
+    } else if (currentRaidFilter === 'open') {
+      tr.style.display = (text.indexOf('open') > -1 || text.indexOf('in progress') > -1) ? '' : 'none';
+    } else if (currentRaidFilter === 'high') {
+      tr.style.display = (text.indexOf('high') > -1) ? '' : 'none';
+    }
+  });
 }
 
 function renderRaidTable(result) {
@@ -700,6 +760,11 @@ function renderRaidTable(result) {
   
   html += '</tbody></table></div>';
   container.innerHTML = html;
+
+  if (currentRaidFilter !== 'all') {
+    var activeFilterBtn = document.querySelector('.raid-filter-btn.active');
+    filterRaidRows(currentRaidFilter, activeFilterBtn);
+  }
 }
 function submitRaid(event) {
   event.preventDefault();
@@ -851,6 +916,13 @@ function loadHome(forceRefresh) {
     var daysUntil = (p.daysUntilGoLive !== undefined && p.daysUntilGoLive !== '') 
       ? p.daysUntilGoLive 
       : (p.daysUntil !== undefined ? p.daysUntil : '--');
+
+    // Clamp Days Until Go-Live to 0 so past Go-Live dates never display negative numbers
+    var numericDays = Number(daysUntil);
+    if (!isNaN(numericDays) && daysUntil !== '--' && numericDays < 0) {
+      daysUntil = 0;
+    }
+
     var temp = p.temperature || p.temp || 'Green';
     var openIssues = p.openIssues !== undefined ? p.openIssues : '0';
 
