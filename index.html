@@ -447,7 +447,6 @@ function callBackendGet(action, successCb, failureCb, forceRefresh) {
       return response.text();
     })
     .then(function(text) {
-      // Google can return HTML during a redirect or an unavailable request.
       if (!text || text.trim().startsWith("<")) {
         throw new Error(
           "The portal service returned an invalid response. Please try again."
@@ -664,7 +663,6 @@ function renderRaidTable(result) {
   var headers = [];
   var rows = [];
 
-  // 1. Handle Array of Objects (result.items)
   if (result.items && Array.isArray(result.items)) {
     if (result.items.length === 0) {
       container.innerHTML = '<div style="padding:20px; color:#aaa; text-align:center; background:white; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">No RAID items have been logged yet.</div>';
@@ -677,9 +675,7 @@ function renderRaidTable(result) {
     rows = result.items.map(function(item) {
       return rawKeys.map(function(k) { return item[k]; });
     });
-  } 
-  // 2. Handle Standard Rows / Headers
-  else {
+  } else {
     var dataObj = result.raid || result.data || result;
     headers = dataObj.headers || [];
     rows = dataObj.rows || [];
@@ -766,6 +762,7 @@ function renderRaidTable(result) {
     filterRaidRows(currentRaidFilter, activeFilterBtn);
   }
 }
+
 function submitRaid(event) {
   event.preventDefault();
   var type     = document.getElementById('raidType').value;
@@ -908,10 +905,8 @@ function loadHome(forceRefresh) {
       return;
     }
 
-    // Fallback to 'r' directly if 'r.portal' is undefined
     var p = r.portal || r;
 
-    // Safely extract properties regardless of key naming
     var goLive = p.goLiveDate || p.goLive || '--';
     var daysUntil = (p.daysUntilGoLive !== undefined && p.daysUntilGoLive !== '') 
       ? p.daysUntilGoLive 
@@ -926,7 +921,6 @@ function loadHome(forceRefresh) {
     var temp = p.temperature || p.temp || 'Green';
     var openIssues = p.openIssues !== undefined ? p.openIssues : '0';
 
-    // Populate Cards & Header
     document.getElementById('valGoLive').textContent = goLive;
     document.getElementById('valDays').textContent = daysUntil;
     document.getElementById('valTemp').textContent = temp;
@@ -963,14 +957,12 @@ function loadHome(forceRefresh) {
       }
     }
 
-    // Process Recent Items (handles both r.raid structure and r.recentIssues array)
     if (r.raid) {
       renderRecentItemsFromBundle(r.raid);
     } else if (r.recentIssues) {
       renderRecentItemsFromList(r.recentIssues);
     }
 
-    // Process Signoff Status from Bundled Payload
     if (r.signoff) {
       renderSignoffFromBundle(r.signoff);
     }
@@ -1179,6 +1171,7 @@ function cancelSignoffAction() {
     alert('Could not cancel sign off: ' + (err ? err.message : 'unknown error'));
   });
 }
+
 function callBackendPost(payload, successCb, failureCb) {
   if (!CURRENT_SHEET_ID || CURRENT_SHEET_ID.includes("<?")) {
     if (failureCb) {
@@ -1288,7 +1281,6 @@ function sendFeedback() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  // Load only the Home dashboard first so it gets 100% of Apps Script bandwidth
   loadHome(false);
 });
 </script>
