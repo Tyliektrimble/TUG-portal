@@ -174,6 +174,7 @@
     }
 
     .submit-btn:hover { background-color: #D99700; }
+    .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
     #status { margin-top: 15px; font-weight: bold; text-align: center; font-size: 1rem; }
   </style>
 </head>
@@ -296,7 +297,7 @@
       <button type="submit" class="submit-btn">Submit TruckMate Request</button>
     </form>
 
-    <!-- TMWSUITE FORM (UNTOUCHED) -->
+    <!-- TMWSUITE FORM -->
     <form id="tmwSuiteForm" class="hidden" onsubmit="submitTMWSuite(event)">
       <div class="form-section">
         <label class="inline-checkbox-label">
@@ -338,6 +339,22 @@
 
       <button type="submit" class="submit-btn">Submit TMWSuite Request</button>
     </form>
+
+    <!-- SUBMISSION SUCCESS RESULT CARD -->
+    <div id="submissionResultCard" class="hidden" style="background:#e8f5e9; border:1px solid #a5d6a7; border-left:5px solid #2e7d32; border-radius:8px; padding:20px 24px; margin-top:16px;">
+      <h3 style="color:#2e7d32; margin:0 0 12px 0; font-size:1.15rem;">✅ Portal Created for <span id="resCustomerName"></span></h3>
+      <div style="margin-bottom:12px; font-size:0.95rem;">
+        <strong>Project Portal URL:</strong><br>
+        <a id="resPortalLink" href="#" target="_blank" style="color:#005A9C; word-break:break-all; font-weight:600;"></a>
+        <button type="button" onclick="copyLinkText('resPortalLink', this)" style="margin-left:8px; padding:3px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
+      </div>
+      <div style="margin-bottom:18px; font-size:0.95rem;">
+        <strong>Google Sheet URL:</strong><br>
+        <a id="resSheetLink" href="#" target="_blank" style="color:#005A9C; word-break:break-all; font-weight:600;"></a>
+        <button type="button" onclick="copyLinkText('resSheetLink', this)" style="margin-left:8px; padding:3px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
+      </div>
+      <button type="button" onclick="startAnotherSubmission()" style="background:#00263E; color:#fff; border:none; padding:10px 18px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:14px;">+ Submit Another Request</button>
+    </div>
 
     <div id="status"></div>
   </div>
@@ -500,15 +517,6 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       });
-    }
-
-    // ==========================================
-    // 1. INSTANT NOTION LOOKUP ON CUSTOMER SELECTION (< 1s)
-    // ==========================================
-    function scheduleNotionLookup(delayMs) {
-      if (activeSystem !== 'truckmate') return;
-      if (lookupDebounceTimer) clearTimeout(lookupDebounceTimer);
-      lookupDebounceTimer = setTimeout(runNotionCustomerLookup, delayMs || 100);
     }
 
     // ==========================================
@@ -718,6 +726,7 @@
       var tmwForm = document.getElementById('tmwSuiteForm');
       var tmSfBox = document.getElementById('truckmateSfBox');
       
+      document.getElementById('submissionResultCard').classList.add('hidden');
       document.getElementById('status').innerText = "";
       document.getElementById('newCustomerGroup').classList.add('hidden');
       document.getElementById('newCustomerInput').value = "";
@@ -863,11 +872,55 @@
       updateProductChips();
     }
 
+    function showSubmissionSuccess(res, fallbackCustName) {
+      document.getElementById('status').innerText = "";
+      document.getElementById('commonFields').classList.add('hidden');
+      document.getElementById('truckmateSfBox').classList.add('hidden');
+      document.getElementById('truckmateForm').classList.add('hidden');
+      document.getElementById('tmwSuiteForm').classList.add('hidden');
+
+      var custLabel = (res && res.customerName) ? res.customerName : (fallbackCustName || 'Customer');
+      var portalUrl = (res && res.portalLink) ? res.portalLink : '';
+      var sheetUrl = (res && res.url) ? res.url : '';
+
+      document.getElementById('resCustomerName').innerText = custLabel;
+
+      var portalEl = document.getElementById('resPortalLink');
+      portalEl.href = portalUrl || '#';
+      portalEl.innerText = portalUrl || 'Not returned';
+
+      var sheetEl = document.getElementById('resSheetLink');
+      sheetEl.href = sheetUrl || '#';
+      sheetEl.innerText = sheetUrl || 'Not returned';
+
+      document.getElementById('submissionResultCard').classList.remove('hidden');
+    }
+
+    function copyLinkText(elementId, btn) {
+      var text = document.getElementById(elementId).innerText;
+      if (!text || text === 'Not returned') return;
+      navigator.clipboard.writeText(text).then(function() {
+        var orig = btn.innerText;
+        btn.innerText = 'Copied!';
+        setTimeout(function() { btn.innerText = orig; }, 1500);
+      });
+    }
+
+    function startAnotherSubmission() {
+      document.getElementById('submissionResultCard').classList.add('hidden');
+      document.getElementById('truckmateForm').reset();
+      document.getElementById('tmwSuiteForm').reset();
+      toggleDbRefreshFields();
+      resetFormUI();
+    }
+
     function submitTruckMate(e) {
       e.preventDefault();
       var statusDiv = document.getElementById('status');
-      statusDiv.style.color = "blue";
-      statusDiv.innerText = "Submitting TruckMate request...";
+      var submitBtn = e.target.querySelector('.submit-btn');
+      statusDiv.style.color = "#005A9C";
+      statusDiv.innerText = "⚡ Creating TruckMate portal & sheet...";
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Creating Portal..."; }
 
       var data = getCommonData();
       data.testUpgradeDate = document.getElementById('testUpgradeDateTm').value;
@@ -880,57 +933,33 @@
       data.csmEmail = prefetchedCsmEmail;
       data.prefetchedContacts = prefetchedSfContacts;
 
-      function resetTruckMateForm() {
-        document.getElementById('truckmateForm').reset();
-        resetFormUI();
+      function restoreBtn() {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Submit TruckMate Request"; }
       }
 
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler(res => {
-            if (res && res.ok === false) {
-              statusDiv.style.color = "red";
-              statusDiv.innerText = "Error: " + (res.error || "Failed to submit request.");
-              return;
-            }
-            statusDiv.style.color = "green";
-            statusDiv.innerText = typeof res === 'string' ? res : (res.message || "TruckMate request submitted successfully.");
-            resetTruckMateForm();
-          })
-          .withFailureHandler(err => {
-            statusDiv.style.color = "red";
-            statusDiv.innerText = "Error: " + err;
-          })
-          .processTruckMateForm(data);
-      } else {
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "processTruckMateForm", data: data }) 
-        })
-        .then(res => res.json())
-        .then(res => {
-          if (res && res.ok === false) {
-            throw new Error(res.error || "The TruckMate request could not be processed.");
+      callAppsScriptEndpoint('processTruckMateForm', 'processTruckMateForm', data)
+        .then(function(res) {
+          restoreBtn();
+          if (!res || res.ok === false) {
+            throw new Error((res && res.error) ? res.error : "The TruckMate request could not be processed.");
           }
-          statusDiv.style.color = "green";
-          statusDiv.innerText = typeof res === 'string' ? res : (res.message || res.result || "TruckMate request submitted successfully.");
-          resetTruckMateForm();
+          document.getElementById('truckmateForm').reset();
+          showSubmissionSuccess(res, data.customerName);
         })
-        .catch(err => {
+        .catch(function(err) {
+          restoreBtn();
           statusDiv.style.color = "red";
-          statusDiv.innerText = "Error: " + err.message;
+          statusDiv.innerText = "Error: " + (err && err.message ? err.message : err);
         });
-      }
     }
 
-    // TMWSUITE SUBMIT (UNTOUCHED)
     function submitTMWSuite(e) {
       e.preventDefault();
-
       var statusDiv = document.getElementById('status');
-      statusDiv.style.color = "blue";
-      statusDiv.innerText = "Submitting TMWSuite request...";
+      var submitBtn = e.target.querySelector('.submit-btn');
+      statusDiv.style.color = "#005A9C";
+      statusDiv.innerText = "⚡ Creating TMWSuite portal & sheet...";
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Creating Portal..."; }
 
       var data = getCommonData();
       data.dbRefresh = document.getElementById('dbRefreshCheckbox').checked ? "No" : "Yes";
@@ -942,57 +971,25 @@
       checkboxes.forEach(function(cb) { selectedProducts.push(cb.value); });
       data.selectedProducts = selectedProducts;
 
-      function resetTMWSuiteForm() {
-        document.getElementById('tmwSuiteForm').reset();
-        toggleDbRefreshFields();
-        updateProductChips();
-        resetFormUI();
+      function restoreBtn() {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Submit TMWSuite Request"; }
       }
 
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (res && res.ok === false) {
-              statusDiv.style.color = "red";
-              statusDiv.innerText = "Error: " + (res.error || "Failed to submit request.");
-              return;
-            }
-            statusDiv.style.color = "green";
-            statusDiv.innerText = typeof res === 'string'
-              ? res
-              : (res.message || res.result || "TMWSuite request submitted successfully.");
-            resetTMWSuiteForm();
-          })
-          .withFailureHandler(function(err) {
-            statusDiv.style.color = "red";
-            statusDiv.innerText = "Error: " + err;
-          })
-          .processTMWSuiteForm(data);
-      } else {
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "processTMWSuiteForm",
-            data: data
-          })
-        })
-        .then(function(response) { return response.json(); })
+      callAppsScriptEndpoint('processTMWSuiteForm', 'processTMWSuiteForm', data)
         .then(function(res) {
-          if (res && res.ok === false) {
-            throw new Error(res.error || "The TMWSuite request could not be processed.");
+          restoreBtn();
+          if (!res || res.ok === false) {
+            throw new Error((res && res.error) ? res.error : "The TMWSuite request could not be processed.");
           }
-          statusDiv.style.color = "green";
-          statusDiv.innerText = typeof res === 'string'
-            ? res
-            : (res.message || res.result || "TMWSuite request submitted successfully.");
-          resetTMWSuiteForm();
+          document.getElementById('tmwSuiteForm').reset();
+          toggleDbRefreshFields();
+          showSubmissionSuccess(res, data.customerName);
         })
         .catch(function(err) {
+          restoreBtn();
           statusDiv.style.color = "red";
-          statusDiv.innerText = "Error: " + err.message;
+          statusDiv.innerText = "Error: " + (err && err.message ? err.message : err);
         });
-      }
     }
   </script>
 
