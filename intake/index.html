@@ -343,16 +343,31 @@
     <!-- SUBMISSION SUCCESS RESULT CARD -->
     <div id="submissionResultCard" class="hidden" style="background:#e8f5e9; border:1px solid #a5d6a7; border-left:5px solid #2e7d32; border-radius:8px; padding:20px 24px; margin-top:16px;">
       <h3 style="color:#2e7d32; margin:0 0 12px 0; font-size:1.15rem;">✅ Portal Created for <span id="resCustomerName"></span></h3>
+
       <div style="margin-bottom:12px; font-size:0.95rem;">
         <strong>Project Portal URL:</strong><br>
         <a id="resPortalLink" href="#" target="_blank" style="color:#005A9C; word-break:break-all; font-weight:600;"></a>
         <button type="button" onclick="copyLinkText('resPortalLink', this)" style="margin-left:8px; padding:3px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
       </div>
-      <div style="margin-bottom:18px; font-size:0.95rem;">
+
+      <div style="margin-bottom:14px; font-size:0.95rem;">
         <strong>Google Sheet URL:</strong><br>
         <a id="resSheetLink" href="#" target="_blank" style="color:#005A9C; word-break:break-all; font-weight:600;"></a>
         <button type="button" onclick="copyLinkText('resSheetLink', this)" style="margin-left:8px; padding:3px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
       </div>
+
+      <div id="resTaskIdsBox" class="hidden" style="margin-bottom:18px; font-size:0.9rem; background:#ffffff; border:1px dashed #81c784; padding:10px 12px; border-radius:6px;">
+        <div style="font-weight:600; color:#0D2B6B; margin-bottom:6px;">Calendar Sync Task IDs <span style="font-weight:normal; color:#555;">(Saved to Config K2/L2 — paste into your calendar invite description to auto-sync dates):</span></div>
+        <div id="resTestTaskRow" class="hidden" style="margin-bottom:4px;">
+          Test Task ID (K2): <code id="resTestTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
+          <button type="button" onclick="copyLinkText('resTestTaskId', this)" style="margin-left:6px; padding:2px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
+        </div>
+        <div id="resProdTaskRow" class="hidden">
+          Prod Task ID (L2): <code id="resProdTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
+          <button type="button" onclick="copyLinkText('resProdTaskId', this)" style="margin-left:6px; padding:2px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
+        </div>
+      </div>
+
       <button type="button" onclick="startAnotherSubmission()" style="background:#00263E; color:#fff; border:none; padding:10px 18px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:14px;">+ Submit Another Request</button>
     </div>
 
@@ -477,6 +492,8 @@
 
     let prefetchedSfContacts = [];
     let prefetchedCsmEmail = "";
+    let prefetchedTestTaskId = "";
+    let prefetchedProdTaskId = "";
     let lookupDebounceTimer = null;
     let activeLookupAbort = null;
 
@@ -546,13 +563,18 @@
 
       if (!csmOnly) {
         statusEl.style.color = '#005A9C';
-        statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
+        statusEl.innerText = '⚡ Loading Contact, CSM & Task IDs from Notion...';
       }
 
       callAppsScriptEndpoint('lookupNotionFast', 'lookupNotion', { customerName: custName }, activeLookupAbort.signal)
         .then(function(res) {
           var foundContacts = Boolean(res && Array.isArray(res.contacts) && res.contacts.length > 0);
           var foundCsm = Boolean(res && res.csmName);
+
+          if (res) {
+            prefetchedTestTaskId = res.testTaskId || '';
+            prefetchedProdTaskId = res.prodTaskId || '';
+          }
 
           // Always fill CSM from Notion if available
           if (foundCsm) {
@@ -578,11 +600,16 @@
             prefetchedSfContacts = [];
           }
 
-          if (foundContacts || foundCsm) {
+          var taskNotes = [];
+          if (prefetchedTestTaskId) taskNotes.push('Test: ' + prefetchedTestTaskId);
+          if (prefetchedProdTaskId) taskNotes.push('Prod: ' + prefetchedProdTaskId);
+          var taskSuffix = taskNotes.length ? ' | ' + taskNotes.join(', ') : '';
+
+          if (foundContacts || foundCsm || taskNotes.length > 0) {
             statusEl.style.color = '#2e7d32';
             statusEl.innerText = '✅ Loaded from Notion — Contact: ' +
               (foundContacts ? res.contacts[0].name : 'None listed') +
-              ' | CSM: ' + (foundCsm ? res.csmName : 'Not set');
+              ' | CSM: ' + (foundCsm ? res.csmName : 'Not set') + taskSuffix;
           } else {
             statusEl.style.color = '#b26a00';
             statusEl.innerText = 'No Notion Contact/CSM found — enter manually or refresh a Salesforce Case #.';
@@ -651,7 +678,7 @@
           statusEl.style.color = '#2e7d32';
           statusEl.innerText = '✅ Case #' + (res.caseNumber || caseNum) + subjNote + ownerNote + ' refreshed.';
 
-          // Auto-select matching customer in dropdown and pull ONLY the CSM from Notion (preserving Case contacts)
+          // Auto-select matching customer in dropdown and pull ONLY the CSM/Task IDs from Notion (preserving Case contacts)
           if (res.matchedAccountName) {
             var dropdown = document.getElementById('customerName');
             var targetLower = res.matchedAccountName.toLowerCase();
@@ -717,6 +744,8 @@
       activeSystem = selection;
       prefetchedSfContacts = [];
       prefetchedCsmEmail = "";
+      prefetchedTestTaskId = "";
+      prefetchedProdTaskId = "";
 
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       if (btnElement) btnElement.classList.add('active');
@@ -859,6 +888,8 @@
       activeSystem = "";
       prefetchedSfContacts = [];
       prefetchedCsmEmail = "";
+      prefetchedTestTaskId = "";
+      prefetchedProdTaskId = "";
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
       document.getElementById('commonFields').classList.add('hidden');
       document.getElementById('truckmateSfBox').classList.add('hidden');
@@ -882,6 +913,8 @@
       var custLabel = (res && res.customerName) ? res.customerName : (fallbackCustName || 'Customer');
       var portalUrl = (res && res.portalLink) ? res.portalLink : '';
       var sheetUrl = (res && res.url) ? res.url : '';
+      var testTaskId = (res && res.testTaskId) ? res.testTaskId : '';
+      var prodTaskId = (res && res.prodTaskId) ? res.prodTaskId : '';
 
       document.getElementById('resCustomerName').innerText = custLabel;
 
@@ -892,6 +925,28 @@
       var sheetEl = document.getElementById('resSheetLink');
       sheetEl.href = sheetUrl || '#';
       sheetEl.innerText = sheetUrl || 'Not returned';
+
+      var taskBox = document.getElementById('resTaskIdsBox');
+      var testRow = document.getElementById('resTestTaskRow');
+      var prodRow = document.getElementById('resProdTaskRow');
+
+      if (testTaskId || prodTaskId) {
+        taskBox.classList.remove('hidden');
+        if (testTaskId) {
+          document.getElementById('resTestTaskId').innerText = testTaskId;
+          testRow.classList.remove('hidden');
+        } else {
+          testRow.classList.add('hidden');
+        }
+        if (prodTaskId) {
+          document.getElementById('resProdTaskId').innerText = prodTaskId;
+          prodRow.classList.remove('hidden');
+        } else {
+          prodRow.classList.add('hidden');
+        }
+      } else {
+        taskBox.classList.add('hidden');
+      }
 
       document.getElementById('submissionResultCard').classList.remove('hidden');
     }
@@ -932,6 +987,8 @@
       data.contactPhone = document.getElementById('contactPhone').value.trim();
       data.csmEmail = prefetchedCsmEmail;
       data.prefetchedContacts = prefetchedSfContacts;
+      data.testTaskId = prefetchedTestTaskId;
+      data.prodTaskId = prefetchedProdTaskId;
 
       function restoreBtn() {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Submit TruckMate Request"; }
