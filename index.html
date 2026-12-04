@@ -132,12 +132,45 @@ tr:hover{background:#f9fafb}
   background-color: #1565c0;
   transform: translateY(-2px);
 }
- #planTableContainer table tbody tr:first-child td {
+#planTableContainer table tbody tr:first-child td {
   font-weight: bold !important;
+}
+
+#portalLoader {
+  position: fixed;
+  inset: 0;
+  background: #f4f6f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.25s ease;
+}
+#portalLoader.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.portal-spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid #d1d9e6;
+  border-top-color: #0D2B6B;
+  border-radius: 50%;
+  animation: portalSpin 0.8s linear infinite;
+  margin-bottom: 14px;
+}
+@keyframes portalSpin {
+  to { transform: rotate(360deg); }
 }
 </style>
 </head>
 <body>
+<div id="portalLoader">
+  <div class="portal-spinner"></div>
+  <div style="color:#0D2B6B; font-weight:600; font-size:1rem;">Loading your project portal...</div>
+</div>
+
 <div class="header">
 <h1 id="portalTitle">Project Portal</h1>
 </div>
@@ -340,10 +373,19 @@ tr:hover{background:#f9fafb}
 <script>
 var tabsLoaded = {home:false, raid:false, plan:false, contacts:false};
 
+function hidePortalLoader() {
+  var loader = document.getElementById('portalLoader');
+  if (loader && !loader.classList.contains('hidden')) {
+    loader.classList.add('hidden');
+    setTimeout(function() { loader.style.display = 'none'; }, 260);
+  }
+}
+
 // UNIVERSAL API CALL BRIDGES FOR GITHUB PAGES
 
-function callBackendGet(action, successCb, failureCb) {
+function callBackendGet(action, successCb, failureCb, forceRefresh) {
   if (!CURRENT_SHEET_ID || CURRENT_SHEET_ID.includes("<?")) {
+    hidePortalLoader();
     if (failureCb) {
       failureCb({
         message: "No portalId or customer parameter found in URL."
@@ -356,12 +398,13 @@ function callBackendGet(action, successCb, failureCb) {
 
   var timeoutId = setTimeout(function() {
     controller.abort();
-  }, 12000);
+  }, 30000);
 
   var requestUrl =
     MASTER_API_URL +
     "?portalId=" + encodeURIComponent(CURRENT_SHEET_ID) +
-    "&action=" + encodeURIComponent(action);
+    "&action=" + encodeURIComponent(action) +
+    (forceRefresh ? "&forceRefresh=1" : "");
 
   fetch(requestUrl, {
     method: "GET",
@@ -396,7 +439,7 @@ function callBackendGet(action, successCb, failureCb) {
 
       if (error.name === "AbortError") {
         error = new Error(
-          "This portal request took longer than 12 seconds. Please refresh and try again."
+          "This portal request took longer than 30 seconds. Please refresh and try again."
         );
       }
 
@@ -424,10 +467,10 @@ function showTab(name) {
   var idx = tabs.indexOf(name);
   if (idx >= 0 && btns[idx]) btns[idx].classList.add('active');
   
-  if (name === 'home') loadHome();
+  if (name === 'home') loadHome(false);
   if (name === 'raid') loadRaid(false);
-  if (name === 'plan') loadPlan();
-  if (name === 'contacts') loadContacts();
+  if (name === 'plan') loadPlan(false);
+  if (name === 'contacts') loadContacts(false);
 }
 
 function refreshData(event) {
@@ -439,15 +482,15 @@ function refreshData(event) {
   var activeTab = document.querySelector('.tab.active');
   var tabName = activeTab.id.replace('tab-', ''); 
   
-  if (tabName === 'home') loadHome();
+  if (tabName === 'home') loadHome(true);
   if (tabName === 'raid') loadRaid(true);
   if (tabName === 'plan') {
     document.getElementById('planTableContainer').innerHTML = '<div class="loading">Loading project plan...</div>';
-    loadPlan();
+    loadPlan(true);
   }
   if (tabName === 'contacts') {
     document.getElementById('contactsTableContainer').innerHTML = '<div class="loading">Loading contacts...</div>';
-    loadContacts();
+    loadContacts(true);
   }
   
   setTimeout(function() {
@@ -500,24 +543,24 @@ function renderGenericTable(result, containerId) {
   container.innerHTML = html;
 }
 
-function loadPlan() {
-  if (tabsLoaded.plan) return;
+function loadPlan(forceRefresh) {
+  if (tabsLoaded.plan && !forceRefresh) return;
   callBackendGet('getProjectPlanData', function(r) {
     tabsLoaded.plan = true;
     renderGenericTable(r, 'planTableContainer');
   }, function(err) {
     document.getElementById('planTableContainer').innerHTML = '<div class="error-state" style="display:block">' + escHtml(err.message) + '</div>';
-  });
+  }, forceRefresh);
 }
 
-function loadContacts() {
-  if (tabsLoaded.contacts) return;
+function loadContacts(forceRefresh) {
+  if (tabsLoaded.contacts && !forceRefresh) return;
   callBackendGet('getContactsData', function(r) {
     tabsLoaded.contacts = true;
     renderGenericTable(r, 'contactsTableContainer');
   }, function(err) {
     document.getElementById('contactsTableContainer').innerHTML = '<div class="error-state" style="display:block">' + escHtml(err.message) + '</div>';
-  });
+  }, forceRefresh);
 }
 
 function loadRaid(forceReload) {
@@ -539,7 +582,7 @@ function loadRaid(forceReload) {
       diag.textContent = '❌ Error: ' + err.message;
     }
     container.innerHTML = '<div class="error-state" style="display:block">Failed to load RAID data.</div>';
-  });
+  }, forceReload);
 }
 
 function renderRaidTable(result) {
@@ -568,7 +611,6 @@ function renderRaidTable(result) {
       return;
     }
     var rawKeys = Object.keys(result.items[0]);
-    // Format camelCase keys to readable Title Case headers (e.g. caseNumber -> Case Number)
     headers = rawKeys.map(function(k) {
       return k.replace(/([A-Z])/g, ' $1').replace(/^./, function(str){ return str.toUpperCase(); });
     });
@@ -785,12 +827,14 @@ function executeSubmission(type, title, desc, priority, email, filesData) {
   });
 }
 
-function loadHome() {
+function loadHome(forceRefresh) {
   var e = document.getElementById('homeError');
   if (e) e.style.display = 'none';
 
   // 1 SINGLE FETCH CALL LOADS THE ENTIRE DASHBOARD
   callBackendGet('getHomeBundle', function(r) {
+    hidePortalLoader();
+
     if (!r || !r.ok) {
       if (e) {
         e.style.display = 'block';
@@ -861,14 +905,14 @@ function loadHome() {
 
     tabsLoaded.home = true;
   }, function(err) {
+    hidePortalLoader();
     if (e) {
       e.style.display = 'block';
       e.textContent = 'Failed to load portal data: ' + err.message;
     }
-  });
+  }, forceRefresh);
 }
 
-// Add this helper function below loadHome() to display recent items if using recentIssues array
 function renderRecentItemsFromList(recentIssues) {
   var section = document.getElementById('recentItemsSection');
   var container = document.getElementById('recentItemsContainer');
@@ -897,11 +941,8 @@ function renderRecentItemsFromList(recentIssues) {
   section.style.display = 'block';
 }
 
-// =========================================================
-// HELPER FUNCTION: Resolves "loadRecentOpenItems is not defined"
-// =========================================================
 function loadRecentOpenItems() {
-  loadHome();
+  loadHome(true);
 }
 
 function renderRecentItemsFromBundle(raid) {
@@ -1175,15 +1216,8 @@ function sendFeedback() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  // Load the Home dashboard first.
-  loadHome();
-
-  // Then load remaining tabs in the background.
-  setTimeout(function() {
-    loadRaid(false);
-    loadPlan();
-    loadContacts();
-  }, 150);
+  // Load only the Home dashboard first so it gets 100% of Apps Script bandwidth
+  loadHome(false);
 });
 </script>
 </body>
