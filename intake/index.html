@@ -87,6 +87,12 @@
       outline: none;
     }
 
+    input:disabled {
+      background-color: #F0F2F5;
+      color: #777;
+      cursor: not-allowed;
+    }
+
     .required { color: #D93025; }
 
     .inline-checkbox-label {
@@ -182,12 +188,34 @@
 
   <div class="card-container">
     <h2>Customer Portal Request Form</h2>
-    <p class="subtitle">Complete this form to request a new customer project portal. Your request will be processed automatically.</p>
+    <p class="subtitle">Complete this form to request or update a customer project portal.</p>
 
     <label>Select System Type: <span class="required">*</span></label>
     <div class="system-selection-container">
       <button type="button" class="system-btn" id="btn-truckmate" onclick="selectSystem('truckmate', this)">TruckMate</button>
       <button type="button" class="system-btn" id="btn-tmwsuite" onclick="selectSystem('tmwsuite', this)">TMWSuite</button>
+    </div>
+
+    <!-- 1. TOP NOTION UPGRADE TASK ID LOOKUP BOX (TRUCKMATE) -->
+    <div class="sf-box hidden" id="truckmateTaskTopBox">
+      <label style="font-size: 0.95rem; margin-bottom: 6px;">Notion Upgrade Task IDs <span style="font-weight:normal; color:#555;">(Enter Test Task ID to auto-fill Customer, Contacts, CSM &amp; Dates)</span>:</label>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label for="testTaskIdInput" style="font-size:0.82rem; font-weight:600; color:#005A9C; margin-bottom:4px;">Test Task ID (Config!K3)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="testTaskIdInput" placeholder="e.g. TUG-TM8-488" onchange="lookupTaskDetails('test')" onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupTaskDetails('test');}" style="margin-bottom:0;">
+            <button type="button" onclick="lookupTaskDetails('test')" style="background:#005A9C; color:#fff; border:none; border-radius:4px; padding:0 12px; height:38px; cursor:pointer; font-weight:600; white-space:nowrap;">Pull</button>
+          </div>
+        </div>
+        <div>
+          <label for="prodTaskIdInput" style="font-size:0.82rem; font-weight:600; color:#005A9C; margin-bottom:4px;">Prod Task ID (Config!L3 — Optional)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="prodTaskIdInput" placeholder="e.g. TUG-TM8-489" onchange="lookupTaskDetails('prod')" onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupTaskDetails('prod');}" style="margin-bottom:0;">
+            <button type="button" onclick="lookupTaskDetails('prod')" style="background:#005A9C; color:#fff; border:none; border-radius:4px; padding:0 12px; height:38px; cursor:pointer; font-weight:600; white-space:nowrap;">Pull</button>
+          </div>
+        </div>
+      </div>
+      <div id="taskIdLookupStatus" class="sf-status" style="color:#005A9C; margin-top:8px;">Enter a Test Full Release Task ID above to auto-populate the form below, or fill manually.</div>
     </div>
 
     <div id="commonFields" class="hidden">
@@ -221,42 +249,21 @@
         <input type="text" id="newCustomerInput" placeholder="e.g. Acme Transportation Inc." oninput="scheduleNotionLookup(600)">
       </div>
 
-      <!-- TRUCKMATE-ONLY SALESFORCE CASE # LOOKUP + CUSTOMER CONTACT + MANUAL TASK IDs -->
-      <div class="sf-box hidden" id="truckmateSfBox">
-        <label for="sfCaseNumber" style="font-size: 0.9rem;">Salesforce Case # <span style="font-weight:normal; color:#555;">(Optional — enter Case # to refresh/pull Case Contact &amp; Account from Salesforce)</span></label>
-        <div style="display:flex; gap:8px; margin-bottom:6px;">
-          <input type="text" id="sfCaseNumber" placeholder="e.g. 02416836" onkeydown="if(event.key==='Enter'){event.preventDefault(); refreshSalesforceCase();}" style="margin-bottom:0;">
-          <button type="button" id="sfLookupBtn" onclick="refreshSalesforceCase()" style="background:#005A9C; color:#fff; border:none; border-radius:4px; padding:0 16px; height:38px; cursor:pointer; font-weight:600; white-space:nowrap;">Refresh Case</button>
-        </div>
-        <div id="sfLookupStatus" class="sf-status" style="color:#005A9C; margin-bottom:12px;">Select a customer to auto-fill Contact &amp; CSM from Notion, or refresh a Case #.</div>
-
-        <div style="border-top: 1px solid #C5D9E8; padding-top: 12px;">
-          <label style="font-size: 0.9rem; margin-bottom: 8px;">Customer Contact (Stakeholder — Auto-fills or enter manually):</label>
-          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
-            <div>
-              <input type="text" id="contactName" placeholder="Contact Full Name" style="margin-bottom:0;">
-            </div>
-            <div>
-              <input type="email" id="contactEmail" placeholder="Contact Email" style="margin-bottom:0;">
-            </div>
-            <div>
-              <input type="text" id="contactPhone" placeholder="Contact Phone" style="margin-bottom:0;">
-            </div>
+      <!-- CUSTOMER CONTACT BOXES (TRUCKMATE) -->
+      <div class="sf-box hidden" id="truckmateContactBox">
+        <label style="font-size: 0.9rem; margin-bottom: 8px;">Customer Contact (Stakeholder — Auto-fills from Notion or enter manually):</label>
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div>
+            <input type="text" id="contactName" placeholder="Contact Full Name" style="margin-bottom:0;">
+          </div>
+          <div>
+            <input type="email" id="contactEmail" placeholder="Contact Email" style="margin-bottom:0;">
+          </div>
+          <div>
+            <input type="text" id="contactPhone" placeholder="Contact Phone" style="margin-bottom:0;">
           </div>
         </div>
-
-        <div style="border-top: 1px solid #C5D9E8; padding-top: 12px; margin-top: 12px;">
-          <label style="font-size: 0.9rem; margin-bottom: 8px;">Notion Upgrade Task IDs <span style="font-weight:normal; color:#555;">(Optional — enter manually to auto-fill Test/Go-Live dates &amp; link Calendar sync)</span>:</label>
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div>
-              <input type="text" id="testTaskIdInput" placeholder="Test Task ID (e.g. TUG-TM8-488)" onchange="lookupTaskDate('test')" style="margin-bottom:0;">
-            </div>
-            <div>
-              <input type="text" id="prodTaskIdInput" placeholder="Prod Task ID (e.g. TUG-TM8-489)" onchange="lookupTaskDate('prod')" style="margin-bottom:0;">
-            </div>
-          </div>
-          <div id="taskIdLookupStatus" class="sf-status" style="color:#005A9C; margin-top:6px;"></div>
-        </div>
+        <div id="customerNotionStatus" class="sf-status" style="color:#005A9C; margin-top:6px;"></div>
       </div>
 
       <div class="form-section">
@@ -294,11 +301,17 @@
     <form id="truckmateForm" class="hidden" onsubmit="submitTruckMate(event)">
       <div class="form-section">
         <label for="testUpgradeDateTm">Test Upgrade Date: <span class="required">*</span></label>
-        <input type="date" id="testUpgradeDateTm" required>
+        <input type="date" id="testUpgradeDateTm" onchange="handleTestDateChange()" required>
       </div>
 
       <div class="form-section">
-        <label for="goLiveDate">Go-Live Date:</label>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label for="goLiveDate" style="margin-bottom:0;">Go-Live Date <span style="font-weight:normal; color:#555;">(Defaults to Test + 28 days)</span>:</label>
+          <label class="inline-checkbox-label" style="font-size:0.88rem; color:#005A9C; font-weight:600;">
+            <input type="checkbox" id="goLiveTbaCheckbox" onchange="toggleGoLiveTba()">
+            Set Go-Live Date to TBA
+          </label>
+        </div>
         <input type="date" id="goLiveDate">
       </div>
 
@@ -355,7 +368,7 @@
 
     <!-- SUBMISSION SUCCESS RESULT CARD -->
     <div id="submissionResultCard" class="hidden" style="background:#e8f5e9; border:1px solid #a5d6a7; border-left:5px solid #2e7d32; border-radius:8px; padding:20px 24px; margin-top:16px;">
-      <h3 style="color:#2e7d32; margin:0 0 12px 0; font-size:1.15rem;">✅ Portal Created for <span id="resCustomerName"></span></h3>
+      <h3 id="resHeading" style="color:#2e7d32; margin:0 0 12px 0; font-size:1.15rem;">✅ Portal Created for <span id="resCustomerName"></span></h3>
 
       <div style="margin-bottom:12px; font-size:0.95rem;">
         <strong>Project Portal URL:</strong><br>
@@ -370,13 +383,13 @@
       </div>
 
       <div id="resTaskIdsBox" class="hidden" style="margin-bottom:18px; font-size:0.9rem; background:#ffffff; border:1px dashed #81c784; padding:10px 12px; border-radius:6px;">
-        <div style="font-weight:600; color:#0D2B6B; margin-bottom:6px;">Calendar Sync Task IDs <span style="font-weight:normal; color:#555;">(Saved to Config K2/L2 — paste into your calendar invite description to auto-sync dates):</span></div>
+        <div style="font-weight:600; color:#0D2B6B; margin-bottom:6px;">Calendar Sync Task IDs <span style="font-weight:normal; color:#555;">(Saved to Config!K3:L3 — paste into your calendar invite description to auto-sync dates):</span></div>
         <div id="resTestTaskRow" class="hidden" style="margin-bottom:4px;">
-          Test Task ID (K2): <code id="resTestTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
+          Test Task ID (K3): <code id="resTestTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
           <button type="button" onclick="copyLinkText('resTestTaskId', this)" style="margin-left:6px; padding:2px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
         </div>
         <div id="resProdTaskRow" class="hidden">
-          Prod Task ID (L2): <code id="resProdTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
+          Prod Task ID (L3): <code id="resProdTaskId" style="color:#0D2B6B; font-weight:bold;"></code>
           <button type="button" onclick="copyLinkText('resProdTaskId', this)" style="margin-left:6px; padding:2px 8px; font-size:12px; cursor:pointer; border:1px solid #005A9C; background:#fff; color:#005A9C; border-radius:4px;">Copy</button>
         </div>
       </div>
@@ -547,35 +560,169 @@
       });
     }
 
-    // ==========================================
-    // 1. INSTANT NOTION LOOKUP ON CUSTOMER SELECTION (CONTACT & CSM ONLY)
-    // ==========================================
-    function scheduleNotionLookup(delayMs, csmOnly) {
-      if (activeSystem !== 'truckmate') return;
-      if (lookupDebounceTimer) clearTimeout(lookupDebounceTimer);
-      lookupDebounceTimer = setTimeout(function() {
-        runNotionCustomerLookup(Boolean(csmOnly));
-      }, delayMs || 100);
+    function addDaysClient(isoStr, days) {
+      if (!isoStr) return '';
+      var parts = isoStr.split('-');
+      if (parts.length !== 3) return '';
+      var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(d.getTime())) return '';
+      d.setDate(d.getDate() + days);
+      var yyyy = d.getFullYear();
+      var mm = String(d.getMonth() + 1).padStart(2, '0');
+      var dd = String(d.getDate()).padStart(2, '0');
+      return yyyy + '-' + mm + '-' + dd;
     }
 
-    function runNotionCustomerLookup(csmOnly) {
+    function handleTestDateChange() {
+      var testDate = document.getElementById('testUpgradeDateTm').value;
+      var tbaChecked = document.getElementById('goLiveTbaCheckbox').checked;
+      var prodTaskEntered = document.getElementById('prodTaskIdInput').value.trim();
+      if (testDate && !tbaChecked && !prodTaskEntered) {
+        document.getElementById('goLiveDate').value = addDaysClient(testDate, 28);
+      }
+    }
+
+    function toggleGoLiveTba() {
+      var isTba = document.getElementById('goLiveTbaCheckbox').checked;
+      var goLiveInput = document.getElementById('goLiveDate');
+      if (isTba) {
+        goLiveInput.value = '';
+        goLiveInput.disabled = true;
+      } else {
+        goLiveInput.disabled = false;
+        var testDate = document.getElementById('testUpgradeDateTm').value;
+        if (testDate && !goLiveInput.value) {
+          goLiveInput.value = addDaysClient(testDate, 28);
+        }
+      }
+    }
+
+    // ==========================================
+    // 1. TOP TASK ID LOOKUP -> AUTO-FILLS CUSTOMER, CONTACTS, CSM & DATES
+    // ==========================================
+    function lookupTaskDetails(slot) {
+      if (activeSystem !== 'truckmate') return;
+      var inputId = (slot === 'test') ? 'testTaskIdInput' : 'prodTaskIdInput';
+      var taskId = document.getElementById(inputId).value.trim().toUpperCase();
+      var statusEl = document.getElementById('taskIdLookupStatus');
+
+      if (!taskId) return;
+      document.getElementById(inputId).value = taskId;
+
+      if (activeLookupAbort) activeLookupAbort.abort();
+      activeLookupAbort = new AbortController();
+
+      statusEl.style.color = '#005A9C';
+      statusEl.innerText = '⚡ Pulling ' + taskId + ' from Notion TruckMate Upgrades...';
+
+      callAppsScriptEndpoint('lookupUpgradeTaskDetailsFast', 'lookupUpgradeTaskDetails', { taskId: taskId }, activeLookupAbort.signal)
+        .then(function(res) {
+          if (!res || !res.ok) {
+            statusEl.style.color = '#D93025';
+            statusEl.innerText = '⚠ ' + ((res && res.error) ? res.error : 'Task ID not found.');
+            return;
+          }
+
+          var envLower = (res.environment || '').toLowerCase();
+          var workLower = (res.workType || '').toLowerCase();
+
+          // Warn immediately if Test task is not Environment=Test & Work Type=Full Release
+          if (slot === 'test' && ((envLower && envLower !== 'test') || (workLower && workLower !== 'full release'))) {
+            statusEl.style.color = '#D93025';
+            statusEl.innerText = '⚠ ' + taskId + ' is "' + (res.environment || '?') + ' / ' + (res.workType || '?') + '". Portals are only created for Test + Full Release.';
+            return;
+          }
+
+          // Select matching customer in dropdown (or switch to + Add New Customer)
+          if (res.customerName) {
+            var dropdown = document.getElementById('customerName');
+            var targetLower = res.customerName.toLowerCase();
+            var matchedOption = '';
+            for (var i = 0; i < dropdown.options.length; i++) {
+              var optVal = dropdown.options[i].value;
+              if (optVal && optVal !== '__NEW__' && (optVal.toLowerCase() === targetLower || optVal.toLowerCase().indexOf(targetLower) > -1 || targetLower.indexOf(optVal.toLowerCase()) > -1)) {
+                matchedOption = optVal;
+                break;
+              }
+            }
+            if (matchedOption) {
+              dropdown.value = matchedOption;
+              document.getElementById('newCustomerGroup').classList.add('hidden');
+            } else {
+              dropdown.value = '__NEW__';
+              document.getElementById('newCustomerGroup').classList.remove('hidden');
+              document.getElementById('newCustomerInput').value = res.customerName;
+            }
+          }
+
+          // Fill Contacts & CSM
+          if (Array.isArray(res.contacts) && res.contacts.length > 0) {
+            prefetchedSfContacts = res.contacts;
+            var first = res.contacts[0];
+            document.getElementById('contactName').value = first.name || '';
+            document.getElementById('contactEmail').value = first.email || '';
+            document.getElementById('contactPhone').value = first.phone || '';
+          }
+          if (res.csmName) {
+            document.getElementById('csm').value = res.csmName;
+            prefetchedCsmEmail = res.csmEmail || '';
+          }
+
+          // Fill Dates
+          if (slot === 'test') {
+            if (res.date) {
+              document.getElementById('testUpgradeDateTm').value = res.date;
+              var tbaChecked = document.getElementById('goLiveTbaCheckbox').checked;
+              var prodEntered = document.getElementById('prodTaskIdInput').value.trim();
+              if (!tbaChecked && !prodEntered && res.liveDatePlus28) {
+                document.getElementById('goLiveDate').value = res.liveDatePlus28;
+              }
+            }
+          } else if (slot === 'prod') {
+            if (res.date) {
+              document.getElementById('goLiveTbaCheckbox').checked = false;
+              document.getElementById('goLiveDate').disabled = false;
+              document.getElementById('goLiveDate').value = res.date;
+            }
+          }
+
+          var existingBadge = res.existingSheetId ? ' | ♻️ Existing Portal Found' : ' | ✨ New Portal';
+          statusEl.style.color = '#2e7d32';
+          statusEl.innerText = '✅ ' + taskId + ' (' + (res.customerName || 'Customer') + ') loaded' +
+            (res.date ? ' — Date: ' + res.date : '') + existingBadge;
+        })
+        .catch(function(err) {
+          if (err && err.name === 'AbortError') return;
+          statusEl.style.color = '#D93025';
+          statusEl.innerText = 'Task lookup failed: ' + (err && err.message ? err.message : err);
+        });
+    }
+
+    // ==========================================
+    // 2. CUSTOMER DROPDOWN FALLBACK NOTION LOOKUP
+    // ==========================================
+    function scheduleNotionLookup(delayMs) {
+      if (activeSystem !== 'truckmate') return;
+      if (lookupDebounceTimer) clearTimeout(lookupDebounceTimer);
+      lookupDebounceTimer = setTimeout(runNotionCustomerLookup, delayMs || 100);
+    }
+
+    function runNotionCustomerLookup() {
       if (activeSystem !== 'truckmate') return;
 
       var custSelect = document.getElementById('customerName').value;
       var custName = (custSelect === '__NEW__')
         ? document.getElementById('newCustomerInput').value.trim()
         : custSelect;
-      var statusEl = document.getElementById('sfLookupStatus');
+      var statusEl = document.getElementById('customerNotionStatus');
 
       if (!custName || custName === '__NEW__') return;
 
       if (activeLookupAbort) activeLookupAbort.abort();
       activeLookupAbort = new AbortController();
 
-      if (!csmOnly) {
-        statusEl.style.color = '#005A9C';
-        statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
-      }
+      statusEl.style.color = '#005A9C';
+      statusEl.innerText = '⚡ Loading Contact & CSM from Notion...';
 
       callAppsScriptEndpoint('lookupNotionFast', 'lookupNotion', { customerName: custName }, activeLookupAbort.signal)
         .then(function(res) {
@@ -585,13 +732,6 @@
           if (foundCsm) {
             document.getElementById('csm').value = res.csmName;
             prefetchedCsmEmail = res.csmEmail || '';
-          }
-
-          if (csmOnly) {
-            if (foundCsm) {
-              statusEl.innerText += ' | CSM from Notion: ' + res.csmName;
-            }
-            return;
           }
 
           if (foundContacts) {
@@ -611,128 +751,13 @@
               ' | CSM: ' + (foundCsm ? res.csmName : 'Not set');
           } else {
             statusEl.style.color = '#b26a00';
-            statusEl.innerText = 'No Notion Contact/CSM found — enter manually or refresh a Salesforce Case #.';
+            statusEl.innerText = 'No Notion Contact/CSM found — enter manually.';
           }
         })
         .catch(function(err) {
           if (err && err.name === 'AbortError') return;
-          if (!csmOnly) {
-            statusEl.style.color = '#888';
-            statusEl.innerText = 'Notion lookup unavailable — enter details manually or refresh a Case #.';
-          }
-        });
-    }
-
-    // ==========================================
-    // 2. MANUAL TASK ID ENTRY -> AUTO-FILL TEST OR PROD DATE
-    // ==========================================
-    function lookupTaskDate(slot) {
-      var inputId = (slot === 'test') ? 'testTaskIdInput' : 'prodTaskIdInput';
-      var dateInputId = (slot === 'test') ? 'testUpgradeDateTm' : 'goLiveDate';
-      var label = (slot === 'test') ? 'Test Upgrade Date' : 'Go-Live Date';
-      var taskId = document.getElementById(inputId).value.trim().toUpperCase();
-      var statusEl = document.getElementById('taskIdLookupStatus');
-
-      if (!taskId) {
-        statusEl.innerText = '';
-        return;
-      }
-
-      statusEl.style.color = '#005A9C';
-      statusEl.innerText = '⚡ Looking up ' + taskId + ' to auto-fill ' + label + '...';
-
-      callAppsScriptEndpoint('lookupUpgradeTaskDateFast', 'lookupUpgradeTaskDate', { taskId: taskId })
-        .then(function(res) {
-          if (res && res.ok && res.date) {
-            document.getElementById(dateInputId).value = res.date;
-            statusEl.style.color = '#2e7d32';
-            statusEl.innerText = '✅ ' + taskId + ' (' + res.source + ') → Auto-filled ' + label + ': ' + res.date;
-          } else {
-            statusEl.style.color = '#b26a00';
-            statusEl.innerText = 'ℹ ' + taskId + ' saved for Calendar sync (no date set in Notion yet — enter date below).';
-          }
-        })
-        .catch(function() {
           statusEl.style.color = '#888';
-          statusEl.innerText = 'Task ID ' + taskId + ' will be saved to Config.';
-        });
-    }
-
-    // ==========================================
-    // 3. REFRESH SALESFORCE CASE # ONLY (NO CSM LOOKUP)
-    // ==========================================
-    function refreshSalesforceCase() {
-      if (activeSystem !== 'truckmate') return;
-
-      var caseNum = document.getElementById('sfCaseNumber').value.trim();
-      var statusEl = document.getElementById('sfLookupStatus');
-      var lookupBtn = document.getElementById('sfLookupBtn');
-
-      if (!caseNum) {
-        statusEl.style.color = '#D93025';
-        statusEl.innerText = '⚠ Enter a Salesforce Case # to refresh.';
-        return;
-      }
-
-      if (activeLookupAbort) activeLookupAbort.abort();
-      activeLookupAbort = new AbortController();
-
-      if (lookupBtn) {
-        lookupBtn.disabled = true;
-        lookupBtn.innerText = 'Refreshing...';
-      }
-
-      statusEl.style.color = '#005A9C';
-      statusEl.innerText = '⚡ Refreshing Case #' + caseNum + ' from Salesforce...';
-
-      callAppsScriptEndpoint('lookupSalesforceCaseFast', 'lookupSalesforceCase', { caseNumber: caseNum }, activeLookupAbort.signal)
-        .then(function(res) {
-          if (lookupBtn) {
-            lookupBtn.disabled = false;
-            lookupBtn.innerText = 'Refresh Case';
-          }
-
-          if (!res || !res.ok) {
-            statusEl.style.color = '#b26a00';
-            statusEl.innerText = (res && res.error) ? res.error : 'Salesforce Case not found.';
-            return;
-          }
-
-          if (Array.isArray(res.contacts) && res.contacts.length > 0) {
-            prefetchedSfContacts = res.contacts;
-            var first = res.contacts[0];
-            document.getElementById('contactName').value = first.name || '';
-            document.getElementById('contactEmail').value = first.email || '';
-            document.getElementById('contactPhone').value = first.phone || '';
-          }
-
-          var ownerNote = res.caseOwnerName ? ' | Owner: ' + res.caseOwnerName : '';
-          var subjNote = res.subject ? ' (' + res.subject + ')' : '';
-          statusEl.style.color = '#2e7d32';
-          statusEl.innerText = '✅ Case #' + (res.caseNumber || caseNum) + subjNote + ownerNote + ' refreshed.';
-
-          if (res.matchedAccountName) {
-            var dropdown = document.getElementById('customerName');
-            var targetLower = res.matchedAccountName.toLowerCase();
-            for (var i = 0; i < dropdown.options.length; i++) {
-              var optVal = dropdown.options[i].value;
-              if (optVal && optVal !== '__NEW__' && (optVal.toLowerCase() === targetLower || optVal.toLowerCase().indexOf(targetLower) > -1 || targetLower.indexOf(optVal.toLowerCase()) > -1)) {
-                dropdown.value = optVal;
-                document.getElementById('newCustomerGroup').classList.add('hidden');
-                scheduleNotionLookup(50, true);
-                break;
-              }
-            }
-          }
-        })
-        .catch(function(err) {
-          if (lookupBtn) {
-            lookupBtn.disabled = false;
-            lookupBtn.innerText = 'Refresh Case';
-          }
-          if (err && err.name === 'AbortError') return;
-          statusEl.style.color = '#D93025';
-          statusEl.innerText = 'Case refresh failed: ' + (err && err.message ? err.message : err);
+          statusEl.innerText = 'Notion lookup unavailable — enter details manually.';
         });
     }
 
@@ -783,7 +808,8 @@
       var commonFields = document.getElementById('commonFields');
       var tmForm = document.getElementById('truckmateForm');
       var tmwForm = document.getElementById('tmwSuiteForm');
-      var tmSfBox = document.getElementById('truckmateSfBox');
+      var tmTaskTop = document.getElementById('truckmateTaskTopBox');
+      var tmContactBox = document.getElementById('truckmateContactBox');
       
       document.getElementById('submissionResultCard').classList.add('hidden');
       document.getElementById('status').innerText = "";
@@ -794,24 +820,28 @@
       document.getElementById('submitter').value = "";
       document.getElementById('customerSearch').value = "";
       document.getElementById('csm').value = "";
-      document.getElementById('sfCaseNumber').value = "";
       document.getElementById('contactName').value = "";
       document.getElementById('contactEmail').value = "";
       document.getElementById('contactPhone').value = "";
       document.getElementById('testTaskIdInput').value = "";
       document.getElementById('prodTaskIdInput').value = "";
-      document.getElementById('taskIdLookupStatus').innerText = "";
+      document.getElementById('goLiveTbaCheckbox').checked = false;
+      document.getElementById('goLiveDate').disabled = false;
+      document.getElementById('customerNotionStatus').innerText = "";
+      document.getElementById('taskIdLookupStatus').innerText = "Enter a Test Full Release Task ID above to auto-populate the form below, or fill manually.";
 
       populateCustomerDropdown(selection);
 
       if (selection === 'truckmate') {
+        tmTaskTop.classList.remove('hidden');
         commonFields.classList.remove('hidden');
-        tmSfBox.classList.remove('hidden');
+        tmContactBox.classList.remove('hidden');
         tmForm.classList.remove('hidden');
         tmwForm.classList.add('hidden');
       } else if (selection === 'tmwsuite') {
+        tmTaskTop.classList.add('hidden');
         commonFields.classList.remove('hidden');
-        tmSfBox.classList.add('hidden');
+        tmContactBox.classList.add('hidden');
         tmwForm.classList.remove('hidden');
         tmForm.classList.add('hidden');
       }
@@ -922,8 +952,9 @@
       prefetchedSfContacts = [];
       prefetchedCsmEmail = "";
       document.querySelectorAll('.system-btn').forEach(btn => btn.classList.remove('active'));
+      document.getElementById('truckmateTaskTopBox').classList.add('hidden');
       document.getElementById('commonFields').classList.add('hidden');
-      document.getElementById('truckmateSfBox').classList.add('hidden');
+      document.getElementById('truckmateContactBox').classList.add('hidden');
       document.getElementById('truckmateForm').classList.add('hidden');
       document.getElementById('tmwSuiteForm').classList.add('hidden');
       document.getElementById('contactName').value = "";
@@ -931,7 +962,10 @@
       document.getElementById('contactPhone').value = "";
       document.getElementById('testTaskIdInput').value = "";
       document.getElementById('prodTaskIdInput').value = "";
+      document.getElementById('goLiveTbaCheckbox').checked = false;
+      document.getElementById('goLiveDate').disabled = false;
       document.getElementById('taskIdLookupStatus').innerText = "";
+      document.getElementById('customerNotionStatus').innerText = "";
       var checkboxes = document.querySelectorAll('input[name="tmwProduct"]');
       checkboxes.forEach(function(cb) { cb.checked = false; });
       updateProductChips();
@@ -939,8 +973,9 @@
 
     function showSubmissionSuccess(res, fallbackCustName) {
       document.getElementById('status').innerText = "";
+      document.getElementById('truckmateTaskTopBox').classList.add('hidden');
       document.getElementById('commonFields').classList.add('hidden');
-      document.getElementById('truckmateSfBox').classList.add('hidden');
+      document.getElementById('truckmateContactBox').classList.add('hidden');
       document.getElementById('truckmateForm').classList.add('hidden');
       document.getElementById('tmwSuiteForm').classList.add('hidden');
 
@@ -950,6 +985,12 @@
       var testTaskId = (res && res.testTaskId) ? res.testTaskId : '';
       var prodTaskId = (res && res.prodTaskId) ? res.prodTaskId : '';
 
+      var headingEl = document.getElementById('resHeading');
+      if (headingEl) {
+        headingEl.innerHTML = (res && res.reused)
+          ? '♻️ Existing Portal Updated for <span id="resCustomerName"></span> (Prior RAID Archived)'
+          : '✅ Portal Created for <span id="resCustomerName"></span>';
+      }
       document.getElementById('resCustomerName').innerText = custLabel;
 
       var portalEl = document.getElementById('resPortalLink');
@@ -1008,14 +1049,15 @@
       var statusDiv = document.getElementById('status');
       var submitBtn = e.target.querySelector('.submit-btn');
       statusDiv.style.color = "#005A9C";
-      statusDiv.innerText = "⚡ Creating TruckMate portal & sheet...";
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Creating Portal..."; }
+      statusDiv.innerText = "⚡ Processing TruckMate portal...";
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Processing Portal..."; }
 
       var data = getCommonData();
+      var isTba = document.getElementById('goLiveTbaCheckbox').checked;
       data.testUpgradeDate = document.getElementById('testUpgradeDateTm').value;
-      data.goLiveDate = document.getElementById('goLiveDate').value;
+      data.goLiveTba = isTba;
+      data.goLiveDate = isTba ? 'TBA' : document.getElementById('goLiveDate').value;
       data.notes = document.getElementById('tmNotes').value;
-      data.caseNumber = document.getElementById('sfCaseNumber').value.trim();
       data.contactName = document.getElementById('contactName').value.trim();
       data.contactEmail = document.getElementById('contactEmail').value.trim();
       data.contactPhone = document.getElementById('contactPhone').value.trim();
@@ -1085,7 +1127,7 @@
   </script>
 
   <div style="position: fixed; bottom: 5px; right: 10px; font-size: 10px; color: #d32f2f; font-family: monospace; z-index: 9999;">
-    PROD v.TUG.12.04.26
+    PROD v.TUG.12.03.26
   </div>
 </body>
 </html>
