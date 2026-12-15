@@ -1045,26 +1045,33 @@
     }
 
     function submitTruckMate(e) {
-      e.preventDefault();
-      var statusDiv = document.getElementById('status');
-      var submitBtn = e.target.querySelector('.submit-btn');
-      statusDiv.style.color = "#005A9C";
-      statusDiv.innerText = "⚡ Processing TruckMate portal...";
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "Processing Portal..."; }
+  e.preventDefault();
+  var statusDiv = document.getElementById('status');
+  var submitBtn = e.target.querySelector('.submit-btn');
+  statusDiv.style.color = "#005A9C";
+  statusDiv.innerText = "⚡ Processing TruckMate portal...";
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerText = "Processing Portal...";
+  }
 
-      var data = getCommonData();
-      var isTba = document.getElementById('goLiveTbaCheckbox').checked;
-      data.testUpgradeDate = document.getElementById('testUpgradeDateTm').value;
-      data.goLiveTba = isTba;
-      data.goLiveDate = isTba ? 'TBA' : document.getElementById('goLiveDate').value;
-      data.notes = document.getElementById('tmNotes').value;
-      data.contactName = document.getElementById('contactName').value.trim();
-      data.contactEmail = document.getElementById('contactEmail').value.trim();
-      data.contactPhone = document.getElementById('contactPhone').value.trim();
-      data.csmEmail = prefetchedCsmEmail;
-      data.prefetchedContacts = prefetchedSfContacts;
-      data.testTaskId = document.getElementById('testTaskIdInput').value.trim().toUpperCase();
-      data.prodTaskId = document.getElementById('prodTaskIdInput').value.trim().toUpperCase();
+  var data = getCommonData();
+  var tbaEl = document.getElementById('goLiveTbaCheckbox');
+  var isTba = Boolean(tbaEl && tbaEl.checked);
+  var goLiveEl = document.getElementById('goLiveDate');
+  var rawGoLive = goLiveEl ? goLiveEl.value.trim() : '';
+
+  data.testUpgradeDate = document.getElementById('testUpgradeDateTm').value;
+  data.goLiveTba = isTba;
+  data.goLiveDate = (isTba || rawGoLive.toUpperCase() === 'TBA') ? 'TBA' : rawGoLive;
+  data.notes = document.getElementById('tmNotes').value;
+  data.contactName = document.getElementById('contactName').value.trim();
+  data.contactEmail = document.getElementById('contactEmail').value.trim();
+  data.contactPhone = document.getElementById('contactPhone').value.trim();
+  data.csmEmail = prefetchedCsmEmail;
+  data.prefetchedContacts = prefetchedSfContacts;
+  data.testTaskId = document.getElementById('testTaskIdInput').value.trim().toUpperCase();
+  data.prodTaskId = document.getElementById('prodTaskIdInput').value.trim().toUpperCase();
 
       function restoreBtn() {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.innerText = "Submit TruckMate Request"; }
