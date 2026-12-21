@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TMWSuite Project Portal</title>
 <script>
-  // 1. Paste your active TMWsuite Apps Script Web App Deployment URL here
+  // 1. Active TMWSuite Apps Script Web App Deployment URL
   var MASTER_API_URL = "https://script.google.com/macros/s/AKfycbwDfOJgsUcY0Q_qwvbGIzLlzg7NABT_xHVNM0wceSj89ioyEW9emTHkkYMp36kQ_ti-Qg/exec";
 
-  // 2. Extract the portal ID directly from the GitHub URL
+  // 2. Extract the portal ID directly from URL query params
   var urlParams = new URLSearchParams(window.location.search);
-  var CURRENT_SHEET_ID = urlParams.get('portalId') || urlParams.get('sheetId');
+  var CURRENT_SHEET_ID = urlParams.get('portalId') || urlParams.get('customer') || urlParams.get('sheetId');
 </script>
 <style>
 :root {
@@ -50,6 +50,16 @@ body {
 .header h1 {
   font-size: 1.4rem;
   font-weight: 600;
+}
+
+.csm-bar {
+  background: #E6EFF7;
+  color: var(--trimble-blue);
+  padding: 8px 24px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  display: none;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .nav {
@@ -99,11 +109,11 @@ body {
   margin-bottom: 24px;
   box-shadow: 0 2px 8px rgba(0, 38, 62, 0.10);
   overflow: auto;
-  max-height: 60vh;
+  max-height: 65vh;
 }
 
 .table-section h3 {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--trimble-blue);
   margin-bottom: 16px;
@@ -140,9 +150,56 @@ body {
   color: var(--trimble-blue);
 }
 
+.stat-card.temp-green .value { color: #2e7d32; }
+.stat-card.temp-amber .value,
+.stat-card.temp-yellow .value { color: #f57f17; }
+.stat-card.temp-red .value { color: #c62828; }
+
+.announcements-section,
+.recent-items-section {
+  background: var(--card-background);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 38, 62, 0.08);
+}
+
+.announcements-section h3,
+.recent-items-section h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--trimble-blue);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.announcement-text {
+  font-size: 0.95rem;
+  color: var(--text-dark);
+  line-height: 1.5;
+}
+
+.announcement-empty {
+  font-size: 0.9rem;
+  color: #9AA5B1;
+  font-style: italic;
+}
+
+.announcement-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--trimble-blue-bright);
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
 .quick-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
   margin-top: 16px;
 }
@@ -183,6 +240,32 @@ body {
   color: #FFFFFF;
 }
 
+.quick-link-card.signoff-card {
+  border: 2px solid var(--trimble-blue);
+}
+
+.diag-box {
+  background: #FFF3CD;
+  border: 1px solid #FBBF24;
+  color: #92400E;
+  padding: 12px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  display: none;
+  font-family: monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.error-state {
+  background: #FFEBEE;
+  color: #C62828;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  display: none;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -201,16 +284,51 @@ th {
   border: 1px solid var(--trimble-blue-light);
   position: sticky;
   top: -1px;
+  z-index: 10;
 }
 
 td {
   padding: 12px 14px;
   border: 1px solid #E5E7EB;
   font-size: 0.9rem;
+  vertical-align: top;
+  line-height: 1.4;
 }
 
 tr:hover {
   background: #F1F7FA;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.badge-open { background: #E3F2FD; color: #1565C0; }
+.badge-in-progress { background: #FFF3E0; color: #E65100; }
+.badge-closed, .badge-resolved { background: #E8F5E9; color: #2E7D32; }
+.badge-mitigated { background: #F3E5F5; color: #7B1FA2; }
+.badge-high { background: #FFEBEE; color: #C62828; }
+.badge-medium { background: #FFF3E0; color: #E65100; }
+.badge-low { background: #E8F5E9; color: #2E7D32; }
+
+.raid-filter-btn {
+  padding: 8px 16px;
+  font-size: 0.88rem;
+  border-radius: 6px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  background: #E0E6EC;
+  color: var(--text-dark);
+  transition: background 0.15s;
+}
+.raid-filter-btn.active {
+  background: var(--trimble-blue);
+  color: #FFFFFF;
 }
 
 .modal-overlay {
@@ -232,10 +350,15 @@ tr:hover {
   padding: 28px;
   border-radius: 8px;
   width: 90%;
-  max-width: 750px;
+  max-width: 600px;
   max-height: 90vh;
   overflow-y: auto;
   position: relative;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.modal-content.wide-modal {
+  max-width: 760px;
 }
 
 .modal-close {
@@ -245,15 +368,59 @@ tr:hover {
   font-size: 26px;
   cursor: pointer;
   color: var(--text-muted);
+  font-weight: bold;
+  line-height: 1;
+}
+
+.modal-close:hover {
+  color: var(--text-dark);
+}
+
+.modal-content h3 {
+  margin-bottom: 18px;
+  color: var(--trimble-blue);
+  font-size: 1.25rem;
+}
+
+.modal-content label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.modal-content select,
+.modal-content input[type="text"],
+.modal-content input[type="email"],
+.modal-content textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #CFD8DC;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.modal-content textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 .btn-primary {
   background: var(--trimble-blue-light);
   color: #FFFFFF;
   border: none;
-  padding: 10px 20px;
+  padding: 11px 22px;
   border-radius: 6px;
   cursor: pointer;
+  font-size: 0.95rem;
   font-weight: bold;
 }
 
@@ -261,16 +428,35 @@ tr:hover {
   background: var(--trimble-blue);
 }
 
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn-cancel {
   background: #E5E7EB;
   color: var(--text-dark);
   border: none;
-  padding: 10px 20px;
+  padding: 11px 22px;
   border-radius: 6px;
   font-size: 0.95rem;
   font-weight: bold;
   cursor: pointer;
 }
+
+.btn-cancel:hover {
+  background: #D1D5DB;
+}
+
+.raid-form-msg {
+  padding: 12px;
+  border-radius: 6px;
+  margin-top: 16px;
+  display: none;
+  font-weight: 500;
+}
+.raid-form-msg.success { display: block; background: #E8F5E9; color: #2E7D32; }
+.raid-form-msg.error { display: block; background: #FFEBEE; color: #C62828; }
 
 .btn-add-row {
   background: #EAF4F9;
@@ -299,6 +485,57 @@ tr:hover {
   padding: 8px;
   border: 1px solid #B9C9D5;
   border-radius: 4px;
+  margin-bottom: 0;
+}
+
+.signoff-form-wrap {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 28px;
+  box-shadow: 0 2px 8px rgba(0, 38, 62, 0.08);
+  margin-top: 16px;
+  margin-bottom: 24px;
+}
+.signoff-form-wrap h3 {
+  color: var(--trimble-blue);
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+.signoff-confirmed {
+  background: #E8F5E9;
+  border-left: 5px solid #2E7D32;
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-top: 16px;
+  margin-bottom: 24px;
+}
+.signoff-confirmed h3 { color: #2E7D32; font-size: 16px; font-weight: bold; margin-bottom: 8px; }
+.signoff-confirmed p { color: #2E7D32; font-size: 14px; }
+
+.floating-feedback-btn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background-color: var(--trimble-blue);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 50px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.2s, background-color 0.2s;
+}
+.floating-feedback-btn:hover {
+  background-color: var(--trimble-blue-light);
+  transform: translateY(-2px);
 }
 
 .loading {
@@ -306,13 +543,47 @@ tr:hover {
   padding: 40px;
   color: var(--text-muted);
 }
+
+#portalLoader {
+  position: fixed;
+  inset: 0;
+  background: var(--page-background);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.25s ease;
+}
+#portalLoader.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.portal-spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid #D1D9E6;
+  border-top-color: var(--trimble-blue);
+  border-radius: 50%;
+  animation: portalSpin 0.8s linear infinite;
+  margin-bottom: 14px;
+}
+@keyframes portalSpin {
+  to { transform: rotate(360deg); }
+}
 </style>
 </head>
 <body>
 
+<div id="portalLoader">
+  <div class="portal-spinner"></div>
+  <div style="color:#00263E; font-weight:600; font-size:1rem;">Loading your project portal...</div>
+</div>
+
 <div class="header">
   <h1 id="portalTitle">TMWSuite Project Portal</h1>
 </div>
+<div class="csm-bar" id="csmBar"></div>
 
 <div class="nav">
   <button class="active" onclick="showTab('home')">Home</button>
@@ -320,66 +591,134 @@ tr:hover {
   <button onclick="showTab('uat')">UAT Plan</button>
   <button onclick="showTab('cutover')">Upgrade Cutover</button>
   <button onclick="showTab('contacts')">Contacts</button>
-<button onclick="refreshData(event)" style="margin-left: auto; color: #F2A900; font-weight: bold;">
-  ↻ Refresh Data
-</button>
+  <button onclick="refreshData(event)" style="margin-left: auto; color: #F2A900; font-weight: bold;">
+    ↻ Refresh Data
+  </button>
 </div>
+
+<button class="floating-feedback-btn" onclick="openFeedbackModal()">💡 Feedback</button>
 
 <!-- TAB 1: HOME -->
 <div class="tab active" id="tab-home">
+  <div class="error-state" id="homeError"></div>
+
   <div class="stat-cards">
     <div class="stat-card"><h3>Go-Live Date</h3><div class="value" id="valGoLive">--</div></div>
     <div class="stat-card"><h3>Days Until Go-Live</h3><div class="value" id="valDays">--</div></div>
     <div class="stat-card"><h3>Open Issues</h3><div class="value" id="valIssues">--</div></div>
-    <div class="stat-card"><h3>Temperature</h3><div class="value" id="valTemp">--</div></div>
+    <div class="stat-card" id="cardTemp"><h3>Temperature</h3><div class="value" id="valTemp">--</div></div>
   </div>
 
-<div
-  class="announcements-section"
-  style="background:#fff;border:1px solid #D8E1E8;border-radius:8px;padding:20px 24px;margin-bottom:24px;box-shadow:0 2px 8px rgba(0,38,62,0.08);"
->
-  <h3 style="font-size:0.95rem;font-weight:700;color:#00263E;margin-bottom:10px;text-transform:uppercase;">
-    Announcements
-  </h3>
-
-  <div id="announcementText" style="font-size:0.95rem;color:#1F2933;">
-    Loading announcements...
+  <div class="recent-items-section" id="recentItemsSection" style="display: none;">
+    <h3><span class="announcement-dot" style="background:#F2A900;"></span>Recent Open Issues</h3>
+    <div id="recentItemsContainer" style="overflow-x:auto;"></div>
   </div>
-</div>
+
+  <div class="announcements-section">
+    <h3><span class="announcement-dot"></span>Announcements</h3>
+    <div id="announcementText" class="announcement-empty">No announcements at this time.</div>
+  </div>
 
   <div class="quick-links">
-    <div class="quick-link-card action-card" onclick="openModal('userModal')">
-      <h4>+ Add User Access</h4><p>Request user access for UAT testing</p>
+    <div class="quick-link-card action-card" onclick="openIssueModal()">
+      <h4>+ Submit an Issue</h4>
+      <p>Report a new risk, action, issue, decision, or question to the project team</p>
     </div>
-    <div class="quick-link-card" onclick="openModal('issueModal')">
-      <h4>+ Submit an Issue</h4><p>Report a risk or issue</p>
+    <div class="quick-link-card" onclick="openUserModal()">
+      <h4>+ Add User Access</h4>
+      <p>Request user access for UAT testing</p>
+    </div>
+    <div class="quick-link-card" onclick="showTab('raid')">
+      <h4>RAID Log</h4>
+      <p>View active risks, actions, issues, decisions, and questions</p>
     </div>
     <div class="quick-link-card" onclick="showTab('uat')">
-      <h4>UAT Plan</h4><p>View module testing status</p>
+      <h4>UAT Plan</h4>
+      <p>View user roster and module testing status</p>
     </div>
     <div class="quick-link-card" onclick="showTab('cutover')">
-      <h4>Cutover Plan</h4><p>View production migration schedule</p>
+      <h4>Cutover Plan</h4>
+      <p>View production migration schedule</p>
+    </div>
+    <div class="quick-link-card" onclick="showTab('contacts')">
+      <h4>Contacts</h4>
+      <p>Key project team contacts</p>
+    </div>
+    <div class="quick-link-card signoff-card" id="signoffQuickLink" style="display:none;" onclick="scrollToSignoff()">
+      <h4 class="title">✍️ Sign Off on Upgrade</h4>
+      <p>Confirm readiness for your live production upgrade</p>
+    </div>
+  </div>
+
+  <div id="signoffSection" style="display:none; margin-top:24px;">
+    <div id="signoffFormWrap" class="signoff-form-wrap">
+      <h3>✍️ Sign Off on Live Upgrade</h3>
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">Customer Contact for Signoff</label>
+        <input type="text" id="soContact" placeholder="Full name of authorizing contact" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div>
+          <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">First Name <span style="color:#c62828">*</span></label>
+          <input type="text" id="soFirstName" required placeholder="First name" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">Last Name <span style="color:#c62828">*</span></label>
+          <input type="text" id="soLastName" required placeholder="Last name" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div>
+          <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">Email Address</label>
+          <input type="email" id="soEmail" placeholder="email@company.com" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">Phone Number</label>
+          <input type="text" id="soPhone" placeholder="+1 555 000 0000" style="width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+        </div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="display:block;font-size:13px;font-weight:bold;color:#444;margin-bottom:6px;">Initials for Agreement <span style="color:#c62828">*</span></label>
+        <input type="text" id="soInitials" required placeholder="e.g. JD" maxlength="10" style="width:160px;padding:10px 12px;border:1px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;">
+      </div>
+      <div id="soOpenIssuesWrap" style="display:none;background:#fff8e1;border-left:4px solid #f9a825;border-radius:6px;padding:14px 18px;margin-bottom:16px;">
+        <p style="font-size:13px;color:#f57f17;font-weight:bold;margin-bottom:8px;">⚠️ There are open RAID issues on this project.</p>
+        <label style="display:flex;align-items:center;gap:10px;font-size:13px;color:#333;cursor:pointer;">
+          <input type="checkbox" id="soAwareCheckbox" style="width:16px;height:16px;">
+          I am aware of the open issues and will proceed with the live upgrade.
+        </label>
+      </div>
+      <button onclick="submitSignoffForm()" id="soSubmitBtn" class="btn-primary">Confirm Sign Off</button>
+      <div id="soFormMsg" style="margin-top:14px;font-size:13px;padding:12px 16px;border-radius:6px;display:none;"></div>
+    </div>
+    <div id="signoffConfirmed" class="signoff-confirmed" style="display:none;">
+      <h3>✅ You have confirmed your live upgrade.</h3>
+      <p id="signoffConfirmedMsg"></p>
+      <button class="btn-cancel" onclick="cancelSignoffAction()" style="margin-top: 12px; background: #c62828; color: white;">Cancel Sign Off</button>
     </div>
   </div>
 </div>
 
-<!-- TAB 2: RAID -->
+<!-- TAB 2: RAID LOG -->
 <div class="tab" id="tab-raid">
-  <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
-    <button onclick="openModal('issueModal')" class="btn-primary">+ Submit an Issue</button>
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+      <button type="button" class="raid-filter-btn active" onclick="filterRaidRows('all', this)">All Items</button>
+      <button type="button" class="raid-filter-btn" onclick="filterRaidRows('open', this)">Open / In Progress</button>
+      <button type="button" class="raid-filter-btn" onclick="filterRaidRows('high', this)">High Priority</button>
+    </div>
+    <button onclick="openIssueModal()" class="btn-primary">+ Submit an Issue</button>
   </div>
-  <div class="table-section">
-    <h3>RAID Log Items</h3>
-    <div id="raidTableContainer"><div class="loading">Loading RAID data...</div></div>
-  </div>
+  <div class="diag-box" id="raidDiag"></div>
+  <div id="raidTableContainer"><div class="loading">Loading RAID data...</div></div>
 </div>
 
 <!-- TAB 3: UAT PLAN -->
 <div class="tab" id="tab-uat">
   <div class="table-section">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:16px;">
       <h3 style="margin:0;">User Access List</h3>
-      <button onclick="openModal('userModal')" class="btn-primary">+ Request User Access</button>
+      <button onclick="openUserModal()" class="btn-primary">+ Request User Access</button>
     </div>
     <div id="userTableContainer"><div class="loading">Loading user access...</div></div>
   </div>
@@ -406,46 +745,73 @@ tr:hover {
   </div>
 </div>
 
-<!-- ISSUE MODAL -->
+<!-- RAID ISSUE MODAL (MATCHING UPDATED TRUCKMATE RAID LOG) -->
 <div class="modal-overlay" id="issueModal">
   <div class="modal-content">
-    <span class="modal-close" onclick="closeModal('issueModal')">×</span>
+    <span class="modal-close" onclick="closeIssueModal()">×</span>
     <h3>Submit an Issue</h3>
-    <form id="raidForm" onsubmit="submitRaid(event)">
-      <label style="display:block;margin-bottom:6px;font-weight:600;">Type *</label>
-      <select id="raidType" required style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ddd;border-radius:6px;"><option value="">Select...</option><option>Risk</option><option>Issue</option></select>
-      
-      <label style="display:block;margin-bottom:6px;font-weight:600;">Title *</label>
-      <input type="text" id="raidTitle" required style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ddd;border-radius:6px;">
-      
-      <label style="display:block;margin-bottom:6px;font-weight:600;">Description *</label>
-      <textarea id="raidDesc" required style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ddd;border-radius:6px;min-height:100px;"></textarea>
-      
-      <label style="display:block;margin-bottom:6px;font-weight:600;">Priority</label>
-      <select id="raidPriority" style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ddd;border-radius:6px;"><option>Medium</option><option>High</option><option>Low</option></select>
-      
-      <label style="display:block;margin-bottom:6px;font-weight:600;">Email *</label>
-      <input type="email" id="raidEmail" required style="width:100%;padding:10px;margin-bottom:16px;border:1px solid #ddd;border-radius:6px;">
-      
-      <div style="display:flex; gap:12px; margin-top:16px;">
-        <button type="submit" id="raidSubmitBtn" class="btn-primary">Submit Issue</button>
-        <button type="button" class="btn-cancel" onclick="closeModal('issueModal')">Cancel</button>
+
+    <div id="modalFormContainer">
+      <form id="raidForm" onsubmit="submitRaid(event)">
+        <label>Type *</label>
+        <select name="type" id="raidType" required>
+          <option value="">Select...</option>
+          <option>Risk</option>
+          <option>Action</option>
+          <option>Issue</option>
+          <option>Decision</option>
+          <option>Question</option>
+        </select>
+
+        <label>Title *</label>
+        <input type="text" name="title" id="raidTitle" required placeholder="Brief title (Max 100 chars)" maxlength="100">
+
+        <label>Description *</label>
+        <textarea name="description" id="raidDesc" required placeholder="Detailed description (Max 2000 chars)" maxlength="2000"></textarea>
+
+        <label>Priority *</label>
+        <select name="priority" id="raidPriority" required>
+          <option value="">Select...</option>
+          <option>High</option>
+          <option>Medium</option>
+          <option>Low</option>
+        </select>
+
+        <label>Your Email *</label>
+        <input name="email" id="raidEmail" type="email" required placeholder="you@example.com" maxlength="100">
+
+        <label>Attachments <span style="color:#888;font-weight:normal;">(Max 3 files, 10MB total)</span></label>
+        <input type="file" id="raidFile" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.mp4,.mov" multiple style="margin-bottom:20px; display:block;">
+
+        <div class="modal-actions">
+          <button type="submit" id="raidSubmitBtn" class="btn-primary">Submit Issue</button>
+          <button type="button" class="btn-cancel" onclick="closeIssueModal()">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="modalSuccessContainer" style="display:none; text-align:center; padding: 20px 0;">
+      <div class="raid-form-msg success" style="display:block; margin-bottom:24px; font-size: 1.05rem;">✅ Issue submitted successfully!</div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button type="button" onclick="resetRaidModalForm()" class="btn-primary">Submit Another Issue</button>
+        <button type="button" onclick="closeIssueModal()" class="btn-cancel">Close Window</button>
       </div>
-      <div id="raidMsg" style="margin-top:10px;display:none;padding:10px;border-radius:4px;"></div>
-    </form>
+    </div>
+
+    <div class="raid-form-msg" id="raidFormMsg"></div>
   </div>
 </div>
 
 <!-- ADD USER MODAL -->
 <div class="modal-overlay" id="userModal">
-  <div class="modal-content">
+  <div class="modal-content wide-modal">
     <span class="modal-close" onclick="closeModal('userModal')">×</span>
-    <h3 style="color:#00263E; margin-bottom:10px;">Request User Access</h3>
+    <h3>Request User Access</h3>
     <p style="font-size:0.9rem; color:#5F6B76; margin-bottom: 20px;">Add up to 10 users for UAT testing access. The project team will notify you when credentials are ready.</p>
-    
+
     <form id="userForm" onsubmit="submitUsers(event)">
       <table class="user-entry-table" id="userEntryTable">
-        <thead><tr><th>First Name*</th><th>Last Name*</th><th>Email*</th><th>Username (Optional)</th></tr></thead>
+        <thead><tr><th>First Name *</th><th>Last Name *</th><th>Email *</th><th>Username (Optional)</th></tr></thead>
         <tbody>
           <tr>
             <td><input type="text" class="uf-first" required></td>
@@ -456,180 +822,849 @@ tr:hover {
         </tbody>
       </table>
       <button type="button" class="btn-add-row" onclick="addUserRow()">+ Add Another User</button>
-      
-      <div style="display:flex; gap:12px; margin-top:20px;">
+
+      <div class="modal-actions">
         <button type="submit" id="userSubmitBtn" class="btn-primary">Submit User Roster</button>
         <button type="button" class="btn-cancel" onclick="closeModal('userModal')">Cancel</button>
       </div>
-      <div id="userMsg" style="margin-top:16px;display:none;padding:12px;border-radius:4px;font-weight:bold;"></div>
+      <div id="userMsg" style="margin-top:16px;display:none;padding:12px;border-radius:6px;font-weight:600;"></div>
     </form>
   </div>
 </div>
 
-<script>
-var tabsLoaded = {home:false, raid:false, uat:false, cutover:false, contacts:false};
+<!-- FEEDBACK MODAL -->
+<div class="modal-overlay" id="feedbackModal">
+  <div class="modal-content" style="max-width: 460px;">
+    <span class="modal-close" onclick="closeFeedbackModal()">×</span>
+    <h3 style="border-bottom: 2px solid #F2A900; padding-bottom: 5px; display: inline-block; margin-bottom: 15px;">💡 Feedback & Suggestions</h3>
 
-function callBackend(action, isPost, payload, cb) {
+    <div style="background:#E6EFF7; border-left:4px solid #005A9C; padding:12px; margin-bottom:15px; border-radius:4px; font-size:13px; color:#00263E; line-height:1.4;">
+      <strong>Note:</strong> This form is strictly for feedback regarding this Project Portal website. To report bugs, questions, or issues regarding your software upgrade testing, please log them in the <strong>RAID Log</strong>.
+    </div>
+
+    <div>
+      <label style="font-size:13px;">What are you submitting?</label>
+      <select id="feedbackType" style="margin-bottom: 15px;">
+        <option value="Suggestion">Portal Suggestion / Feature Request</option>
+        <option value="Bug">Report a Portal Bug / Issue</option>
+      </select>
+      <label style="font-size:13px;">Comments:</label>
+      <textarea id="feedbackComment" rows="4" placeholder="Please describe your portal suggestion or the issue..."></textarea>
+
+      <div class="modal-actions">
+        <button type="button" onclick="sendFeedback()" id="feedbackBtn" class="btn-primary" style="width: 100%;">Submit to Team</button>
+      </div>
+      <div id="feedbackStatus" style="display:none; font-size: 13px; padding: 12px 16px; border-radius: 6px; margin-top: 14px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var tabsLoaded = { home: false, raid: false, uat: false, cutover: false, contacts: false };
+var currentRaidFilter = 'all';
+
+function hidePortalLoader() {
+  var loader = document.getElementById('portalLoader');
+  if (loader && !loader.classList.contains('hidden')) {
+    loader.classList.add('hidden');
+    setTimeout(function() { loader.style.display = 'none'; }, 260);
+  }
+}
+
+function esc(s) {
+  var d = document.createElement('div');
+  d.textContent = s == null ? '' : String(s);
+  return d.innerHTML;
+}
+
+function callBackendGet(action, successCb, failureCb, forceRefresh) {
   if (!CURRENT_SHEET_ID) {
-    console.error("No Sheet ID provided in URL.");
+    hidePortalLoader();
+    if (failureCb) {
+      failureCb(new Error('No portalId or sheetId parameter found in URL.'));
+    }
     return;
   }
-  var url = MASTER_API_URL + "?portalId=" + encodeURIComponent(CURRENT_SHEET_ID) + "&action=" + action;
-  var options = { method: isPost ? "POST" : "GET" };
-  if(isPost) {
-    payload = payload || {};
-    payload.sheetId = CURRENT_SHEET_ID;
-    payload.action = action;
-    options.body = JSON.stringify(payload);
-    options.headers = { "Content-Type": "text/plain;charset=utf-8" };
+
+  var controller = new AbortController();
+  var timeoutId = setTimeout(function() {
+    controller.abort();
+  }, 30000);
+
+  var requestUrl =
+    MASTER_API_URL +
+    '?portalId=' + encodeURIComponent(CURRENT_SHEET_ID) +
+    '&action=' + encodeURIComponent(action) +
+    (forceRefresh ? '&forceRefresh=1' : '');
+
+  fetch(requestUrl, { method: 'GET', signal: controller.signal })
+    .then(function(response) {
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        throw new Error('Request failed with status ' + response.status);
+      }
+      return response.text();
+    })
+    .then(function(text) {
+      if (!text || text.trim().startsWith('<')) {
+        throw new Error('The portal service returned an invalid response. Please try again.');
+      }
+      return JSON.parse(text);
+    })
+    .then(function(result) {
+      if (successCb) successCb(result);
+    })
+    .catch(function(error) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        error = new Error('This portal request took longer than 30 seconds. Please refresh and try again.');
+      }
+      if (failureCb) failureCb(error);
+    });
+}
+
+function callBackendPost(payload, successCb, failureCb) {
+  if (!CURRENT_SHEET_ID) {
+    if (failureCb) {
+      failureCb(new Error('No portalId or sheetId parameter found in URL.'));
+    }
+    return;
   }
-var controller = new AbortController();
 
-var timeoutId = setTimeout(function() {
-  controller.abort();
-}, 12000);
+  payload = payload || {};
+  payload.sheetId = CURRENT_SHEET_ID;
 
-options.signal = controller.signal;
+  var controller = new AbortController();
+  var timeoutId = setTimeout(function() {
+    controller.abort();
+  }, 45000);
 
-fetch(url, options)
-  .then(function(response) {
-    clearTimeout(timeoutId);
+  var postUrl =
+    MASTER_API_URL +
+    '?portalId=' + encodeURIComponent(CURRENT_SHEET_ID) +
+    '&action=' + encodeURIComponent(payload.action);
 
-    if (!response.ok) {
-      throw new Error("Request failed with status " + response.status);
-    }
-
-    return response.json();
+  fetch(postUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    signal: controller.signal
   })
-  .then(cb)
-  .catch(function(error) {
-    clearTimeout(timeoutId);
-
-    if (error.name === "AbortError") {
-      console.error("Portal request timed out:", action);
-    } else {
-      console.error("Portal request failed:", action, error);
-    }
-  });}
-
-function esc(s) { var d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+    .then(function(response) {
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        throw new Error('Request failed with status ' + response.status);
+      }
+      return response.text();
+    })
+    .then(function(text) {
+      if (!text || text.trim().startsWith('<')) {
+        throw new Error('The portal service returned an invalid response. Please try again.');
+      }
+      return JSON.parse(text);
+    })
+    .then(function(result) {
+      if (successCb) successCb(result);
+    })
+    .catch(function(error) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        error = new Error('The submission took longer than 45 seconds. Please check before submitting again.');
+      }
+      if (failureCb) failureCb(error);
+    });
+}
 
 function showTab(name) {
-  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
-  document.querySelectorAll('.nav button').forEach(function(b){ b.classList.remove('active'); });
-  document.getElementById('tab-'+name).classList.add('active');
-  
+  document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+  document.querySelectorAll('.nav button').forEach(function(b) { b.classList.remove('active'); });
+
+  var targetTab = document.getElementById('tab-' + name);
+  if (targetTab) targetTab.classList.add('active');
+
   var btns = document.querySelectorAll('.nav button');
-  var idx = ['home','raid','uat','cutover','contacts'].indexOf(name);
-  if(idx>=0) btns[idx].classList.add('active');
-  
-  if (name==='home') loadHome();
-  if (name==='raid') loadRaid();
-  if (name==='uat') loadUat();
-  if (name==='cutover') loadCutover();
-  if (name==='contacts') loadContacts();
+  var idx = ['home', 'raid', 'uat', 'cutover', 'contacts'].indexOf(name);
+  if (idx >= 0 && btns[idx]) btns[idx].classList.add('active');
+
+  if (name === 'home') loadHome(false);
+  if (name === 'raid') loadRaid(false);
+  if (name === 'uat') loadUat(false);
+  if (name === 'cutover') loadCutover(false);
+  if (name === 'contacts') loadContacts(false);
 }
 
 function refreshData(e) {
-  var btn = e.target; var orig = btn.innerText; btn.innerText = "↻ Refreshing...";
-  tabsLoaded = {home:false, raid:false, uat:false, cutover:false, contacts:false};
-  var cur = document.querySelector('.tab.active').id.replace('tab-','');
-  showTab(cur);
-  setTimeout(function(){ btn.innerText = orig; }, 1000);
+  var btn = e.target;
+  var orig = btn.textContent;
+  btn.textContent = '↻ Refreshing...';
+
+  tabsLoaded = { home: false, raid: false, uat: false, cutover: false, contacts: false };
+  var activeTab = document.querySelector('.tab.active');
+  var cur = activeTab ? activeTab.id.replace('tab-', '') : 'home';
+
+  if (cur === 'home') loadHome(true);
+  if (cur === 'raid') loadRaid(true);
+  if (cur === 'uat') loadUat(true);
+  if (cur === 'cutover') loadCutover(true);
+  if (cur === 'contacts') loadContacts(true);
+
+  setTimeout(function() { btn.textContent = orig; }, 1000);
 }
 
 function renderTable(res, divId, emptyMsg) {
   var d = document.getElementById(divId);
-  if(!res || !res.ok) { d.innerHTML = "<div style='color:red;'>Error loading data.</div>"; return; }
-  if(!res.rows || res.rows.length===0) { d.innerHTML = "<div style='color:#666;'>"+emptyMsg+"</div>"; return; }
-  
-  var h = "<table><thead><tr>";
-  res.headers.forEach(function(x){ h += "<th>" + esc(x) + "</th>"; });
-  h += "</tr></thead><tbody>";
-  res.rows.forEach(function(r){
-    h += "<tr>";
-    r.forEach(function(c){ h += "<td>" + (esc(c)||'-') + "</td>"; });
-    h += "</tr>";
+  if (!res || !res.ok) {
+    var errText = (res && res.error) ? res.error : 'Error loading data.';
+    d.innerHTML = '<div class="error-state" style="display:block;">' + esc(errText) + '</div>';
+    return;
+  }
+  if (!res.rows || res.rows.length === 0) {
+    d.innerHTML = '<div style="padding:16px;color:#5F6B76;">' + esc(emptyMsg) + '</div>';
+    return;
+  }
+
+  var h = '<table><thead><tr>';
+  (res.headers || []).forEach(function(x) { h += '<th>' + esc(x) + '</th>'; });
+  h += '</tr></thead><tbody>';
+  res.rows.forEach(function(r) {
+    h += '<tr>';
+    r.forEach(function(c) {
+      var cellStr = String(c == null ? '' : c).trim();
+      h += '<td>' + (cellStr === '' ? '-' : esc(cellStr)) + '</td>';
+    });
+    h += '</tr>';
   });
-  h += "</tbody></table>";
+  h += '</tbody></table>';
   d.innerHTML = h;
 }
 
-function loadHome() {
-  if(tabsLoaded.home) return;
-  callBackend('getHomeBundle', false, null, function(r) {
-    if(r.ok && r.portal) {
-      document.getElementById('valGoLive').innerText = r.portal.goLiveDate;
-      document.getElementById('valDays').innerText = r.portal.daysUntilGoLive;
-      document.getElementById('valTemp').innerText = r.portal.temperature;
-      document.getElementById('valIssues').innerText = r.portal.openIssues;
-      document.getElementById('portalTitle').innerText = r.portal.customerName + " - TMWSuite Portal";
-      document.getElementById('announcementText').innerText = r.portal.announcement || "No announcements";
-      tabsLoaded.home = true;
+// ==========================================
+// HOME TAB & SIGNOFF
+// ==========================================
+
+function loadHome(forceRefresh) {
+  if (tabsLoaded.home && !forceRefresh) return;
+
+  var errEl = document.getElementById('homeError');
+  if (errEl) errEl.style.display = 'none';
+
+  callBackendGet('getHomeBundle', function(r) {
+    hidePortalLoader();
+
+    if (!r || !r.ok || !r.portal) {
+      if (errEl) {
+        errEl.style.display = 'block';
+        errEl.textContent = 'Error loading portal data: ' + ((r && r.error) ? r.error : 'Unknown error');
+      }
+      return;
+    }
+
+    var p = r.portal;
+    var daysUntil = p.daysUntilGoLive !== undefined && p.daysUntilGoLive !== '' ? p.daysUntilGoLive : '--';
+    var numericDays = Number(daysUntil);
+    if (!isNaN(numericDays) && daysUntil !== '--' && numericDays < 0) {
+      daysUntil = 0;
+    }
+
+    var temp = p.temperature || 'Green';
+    document.getElementById('valGoLive').textContent = p.goLiveDate || 'TBD';
+    document.getElementById('valDays').textContent = daysUntil;
+    document.getElementById('valTemp').textContent = temp;
+    document.getElementById('valIssues').textContent = p.openIssues !== undefined ? p.openIssues : '0';
+
+    var tempCard = document.getElementById('cardTemp');
+    if (tempCard) {
+      tempCard.className = 'stat-card temp-' + String(temp).toLowerCase().trim();
+    }
+
+    if (p.customerName) {
+      document.getElementById('portalTitle').textContent = p.customerName + ' - TMWSuite Portal';
+      document.title = p.customerName + ' - TMWSuite Portal';
+    }
+
+    var csmBar = document.getElementById('csmBar');
+    if (csmBar) {
+      var parts = [];
+      if (p.csm) parts.push('Customer Success Manager: ' + p.csm);
+      if (p.pm) parts.push('Project Manager: ' + p.pm);
+      if (parts.length > 0) {
+        csmBar.textContent = parts.join(' | ');
+        csmBar.style.display = 'block';
+      } else {
+        csmBar.style.display = 'none';
+      }
+    }
+
+    var annEl = document.getElementById('announcementText');
+    if (annEl) {
+      var ann = (p.announcement || '').toString().trim();
+      if (ann) {
+        annEl.textContent = ann;
+        annEl.className = 'announcement-text';
+      } else {
+        annEl.textContent = 'No announcements at this time.';
+        annEl.className = 'announcement-empty';
+      }
+    }
+
+    renderRecentItemsFromList(r.recentIssues || []);
+    if (r.signoff) {
+      renderSignoffFromBundle(r.signoff);
+    }
+
+    tabsLoaded.home = true;
+  }, function(err) {
+    hidePortalLoader();
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.textContent = 'Failed to load portal data: ' + err.message;
+    }
+  }, forceRefresh);
+}
+
+function renderRecentItemsFromList(recentIssues) {
+  var section = document.getElementById('recentItemsSection');
+  var container = document.getElementById('recentItemsContainer');
+  if (!section || !container) return;
+
+  if (!recentIssues || recentIssues.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+
+  var html = '<table><thead><tr><th>Type</th><th>Title</th><th>Priority</th><th>Status</th></tr></thead><tbody>';
+  recentIssues.forEach(function(item) {
+    var pCls = 'badge-' + String(item.priority || 'medium').toLowerCase().trim();
+    var sCls = 'badge-' + String(item.status || 'open').toLowerCase().trim().replace(/\s+/g, '-');
+    html +=
+      '<tr>' +
+      '<td>' + esc(item.type || 'Issue') + '</td>' +
+      '<td>' + esc(item.title || 'Untitled') + '</td>' +
+      '<td><span class="badge ' + pCls + '">' + esc(item.priority || 'Medium') + '</span></td>' +
+      '<td><span class="badge ' + sCls + '">' + esc(item.status || 'Open') + '</span></td>' +
+      '</tr>';
+  });
+  html += '</tbody></table>';
+
+  container.innerHTML = html;
+  section.style.display = 'block';
+}
+
+function renderSignoffFromBundle(signoff) {
+  var ql = document.getElementById('signoffQuickLink');
+  var sec = document.getElementById('signoffSection');
+  if (!signoff || !signoff.available) {
+    ql.style.display = 'none';
+    sec.style.display = 'none';
+    return;
+  }
+  ql.style.display = 'block';
+  sec.style.display = 'block';
+
+  if (signoff.completed) {
+    document.getElementById('signoffFormWrap').style.display = 'none';
+    document.getElementById('signoffConfirmed').style.display = 'block';
+    document.getElementById('signoffConfirmedMsg').textContent =
+      'Your sign off has been recorded. Contact your Project Manager if you need to make changes.';
+    ql.querySelector('.title').textContent = '❌ Cancel Sign Off';
+    ql.onclick = cancelSignoffAction;
+  } else {
+    document.getElementById('signoffFormWrap').style.display = 'block';
+    document.getElementById('signoffConfirmed').style.display = 'none';
+    var openCount = parseInt(document.getElementById('valIssues').textContent, 10) || 0;
+    document.getElementById('soOpenIssuesWrap').style.display = openCount > 0 ? 'block' : 'none';
+    ql.querySelector('.title').textContent = '✍️ Sign Off on Upgrade';
+    ql.onclick = scrollToSignoff;
+  }
+}
+
+function scrollToSignoff() {
+  document.getElementById('signoffSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function submitSignoffForm() {
+  var contact   = document.getElementById('soContact').value.trim();
+  var firstName = document.getElementById('soFirstName').value.trim();
+  var lastName  = document.getElementById('soLastName').value.trim();
+  var email     = document.getElementById('soEmail').value.trim();
+  var phone     = document.getElementById('soPhone').value.trim();
+  var initials  = document.getElementById('soInitials').value.trim();
+  var openCount = parseInt(document.getElementById('valIssues').textContent, 10) || 0;
+  var aware     = document.getElementById('soAwareCheckbox').checked;
+  var msgEl     = document.getElementById('soFormMsg');
+  var btn       = document.getElementById('soSubmitBtn');
+
+  msgEl.style.display = 'none';
+  if (!firstName || !lastName || !initials) {
+    msgEl.textContent = '⚠ Please fill in First Name, Last Name, and Initials.';
+    msgEl.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+    return;
+  }
+  if (openCount > 0 && !aware) {
+    msgEl.textContent = '⚠ You have open RAID issues. Please check the box to confirm you are aware and will proceed.';
+    msgEl.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  callBackendPost({
+    action: 'submitSignoff',
+    contact: contact,
+    firstName: firstName,
+    lastName: lastName,
+    email: email,
+    phone: phone,
+    initials: initials,
+    aware: aware
+  }, function(result) {
+    btn.disabled = false;
+    btn.textContent = 'Confirm Sign Off';
+    if (!result || !result.ok) {
+      msgEl.textContent = '❌ ' + ((result && result.error) ? result.error : 'Submission failed.');
+      msgEl.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+      return;
+    }
+    document.getElementById('signoffFormWrap').style.display = 'none';
+    document.getElementById('signoffConfirmed').style.display = 'block';
+    document.getElementById('signoffConfirmedMsg').textContent =
+      'Signed off by ' + firstName + ' ' + lastName + ' (' + initials + ') at ' + result.timestamp + '. Notifications sent to your project team.';
+    var ql = document.getElementById('signoffQuickLink');
+    ql.querySelector('.title').textContent = '❌ Cancel Sign Off';
+    ql.onclick = cancelSignoffAction;
+  }, function(err) {
+    btn.disabled = false;
+    btn.textContent = 'Confirm Sign Off';
+    msgEl.textContent = '❌ ' + (err ? err.message : 'Unknown error.');
+    msgEl.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+  });
+}
+
+function cancelSignoffAction() {
+  callBackendPost({ action: 'cancelSignoff' }, function(result) {
+    if (!result || !result.ok) return;
+    document.getElementById('signoffConfirmed').style.display = 'none';
+    document.getElementById('signoffFormWrap').style.display = 'block';
+    document.getElementById('soContact').value = '';
+    document.getElementById('soFirstName').value = '';
+    document.getElementById('soLastName').value = '';
+    document.getElementById('soEmail').value = '';
+    document.getElementById('soPhone').value = '';
+    document.getElementById('soInitials').value = '';
+    document.getElementById('soAwareCheckbox').checked = false;
+    document.getElementById('soFormMsg').style.display = 'none';
+    var ql = document.getElementById('signoffQuickLink');
+    ql.querySelector('.title').textContent = '✍️ Sign Off on Upgrade';
+    ql.onclick = scrollToSignoff;
+  }, function(err) {
+    alert('Could not cancel sign off: ' + (err ? err.message : 'unknown error'));
+  });
+}
+
+// ==========================================
+// RAID LOG TAB & SUBMISSION (TRUCKMATE PARITY)
+// ==========================================
+
+function openIssueModal() {
+  document.getElementById('issueModal').style.display = 'flex';
+}
+
+function closeIssueModal() {
+  document.getElementById('issueModal').style.display = 'none';
+  resetRaidModalForm();
+}
+
+function resetRaidModalForm() {
+  document.getElementById('raidForm').reset();
+  document.getElementById('modalFormContainer').style.display = 'block';
+  document.getElementById('modalSuccessContainer').style.display = 'none';
+  var msgEl = document.getElementById('raidFormMsg');
+  msgEl.className = 'raid-form-msg';
+  msgEl.style.display = 'none';
+}
+
+function loadRaid(forceReload) {
+  if (tabsLoaded.raid && !forceReload) return;
+
+  var diag = document.getElementById('raidDiag');
+  if (diag) diag.style.display = 'none';
+
+  var container = document.getElementById('raidTableContainer');
+  container.innerHTML = '<div class="loading">Loading RAID data...</div>';
+
+  callBackendGet('getRaidData', function(result) {
+    tabsLoaded.raid = true;
+    renderRaidTable(result);
+  }, function(err) {
+    tabsLoaded.raid = false;
+    if (diag) {
+      diag.style.display = 'block';
+      diag.textContent = '❌ Error: ' + err.message;
+    }
+    container.innerHTML = '<div class="error-state" style="display:block;">Failed to load RAID data.</div>';
+  }, forceReload);
+}
+
+function filterRaidRows(mode, btn) {
+  currentRaidFilter = mode || 'all';
+  document.querySelectorAll('.raid-filter-btn').forEach(function(b) {
+    b.classList.remove('active');
+  });
+  if (btn) btn.classList.add('active');
+
+  var rows = document.querySelectorAll('#raidTableContainer tbody tr');
+  rows.forEach(function(tr) {
+    var statusAttr = (tr.getAttribute('data-status') || '').toLowerCase();
+    var prioAttr = (tr.getAttribute('data-priority') || '').toLowerCase();
+
+    if (currentRaidFilter === 'all') {
+      tr.style.display = '';
+    } else if (currentRaidFilter === 'open') {
+      tr.style.display = (statusAttr === 'open' || statusAttr === 'in progress' || statusAttr === '') ? '' : 'none';
+    } else if (currentRaidFilter === 'high') {
+      tr.style.display = (prioAttr === 'high') ? '' : 'none';
     }
   });
 }
 
-function loadRaid() {
-  if(tabsLoaded.raid) return;
-  document.getElementById('raidTableContainer').innerHTML = "<div class='loading'>Loading...</div>";
-  callBackend('getRaidData', false, null, function(r) {
-    if(r.ok && r.items) {
-      if(r.items.length===0) { document.getElementById('raidTableContainer').innerHTML = "<div style='padding:20px;text-align:center;'>No issues logged.</div>"; return; }
-      var keys = Object.keys(r.items[0]);
-      var res = { ok: true, headers: keys.map(function(k){ return k.replace(/([A-Z])/g, ' $1').replace(/^./, function(s){ return s.toUpperCase(); }); }), rows: r.items.map(function(i){ return keys.map(function(k){ return i[k]; }); }) };
-      renderTable(res, 'raidTableContainer', 'No issues');
-      tabsLoaded.raid = true;
+function renderRaidTable(result) {
+  var container = document.getElementById('raidTableContainer');
+
+  if (!result || !result.ok) {
+    var d = document.getElementById('raidDiag');
+    if (d) {
+      d.style.display = 'block';
+      d.textContent = 'Error: ' + ((result && result.error) ? result.error : 'Unknown');
     }
+    container.innerHTML = '<div class="error-state" style="display:block;">Error loading RAID data.</div>';
+    return;
+  }
+
+  var headers = [];
+  var rows = [];
+
+  if (result.items && Array.isArray(result.items)) {
+    if (result.items.length === 0) {
+      container.innerHTML = '<div style="padding:24px; color:#5F6B76; text-align:center; background:#FFFFFF; border-radius:8px; border:1px solid #D8E1E8;">No RAID items have been logged yet.</div>';
+      return;
+    }
+    var rawKeys = Object.keys(result.items[0]);
+    headers = rawKeys.map(function(k) {
+      return k.replace(/([A-Z])/g, ' $1').replace(/^./, function(str) { return str.toUpperCase(); });
+    });
+    rows = result.items.map(function(item) {
+      return rawKeys.map(function(k) { return item[k]; });
+    });
+  } else {
+    var dataObj = result.raid || result.data || result;
+    headers = dataObj.headers || [];
+    rows = dataObj.rows || [];
+  }
+
+  if (!rows || rows.length === 0) {
+    container.innerHTML = '<div style="padding:24px; color:#5F6B76; text-align:center; background:#FFFFFF; border-radius:8px; border:1px solid #D8E1E8;">No RAID items have been logged yet.</div>';
+    return;
+  }
+
+  var attachmentColIndex = -1;
+  var descColIndex = -1;
+  var resColIndex = -1;
+  var titleColIndex = -1;
+  var statusColIndex = -1;
+  var priorityColIndex = -1;
+  var validCols = [];
+
+  headers.forEach(function(h, index) {
+    var headerText = h ? h.toString().trim() : '';
+    var lower = headerText.toLowerCase();
+
+    if (lower.indexOf('last modified') > -1 || lower.indexOf('anti-spam') > -1 || lower.indexOf('antispam') > -1 || headerText === '') {
+      return;
+    }
+
+    validCols.push(index);
+    if (lower.indexOf('attachment') > -1) attachmentColIndex = index;
+    if (lower.indexOf('description') > -1) descColIndex = index;
+    if (lower.indexOf('resolution') > -1) resColIndex = index;
+    if (lower.indexOf('title') > -1) titleColIndex = index;
+    if (lower === 'status' || lower === 'state') statusColIndex = index;
+    if (lower === 'priority') priorityColIndex = index;
   });
+
+  var html = '<div style="max-height: 65vh; width: 100%; overflow: auto; border: 1px solid #D8E1E8; border-radius: 8px; position: relative; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0, 38, 62, 0.08);">';
+  html += '<table style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; margin: 0; border: none;">';
+  html += '<thead><tr>';
+  validCols.forEach(function(ci) {
+    html += '<th style="position: sticky; top: 0; z-index: 20; background-color: #00263E; color: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2); border: none; padding: 13px 14px; text-align: left; font-size: 0.85rem;">' + esc(headers[ci]) + '</th>';
+  });
+  html += '</tr></thead><tbody style="background-color: #FFFFFF;">';
+
+  rows.forEach(function(row) {
+    var rowStatus = statusColIndex > -1 ? String(row[statusColIndex] || '').trim().toLowerCase() : '';
+    var rowPrio = priorityColIndex > -1 ? String(row[priorityColIndex] || '').trim().toLowerCase() : '';
+    if (rowStatus === '-') rowStatus = '';
+    if (rowPrio === '-') rowPrio = '';
+
+    html += '<tr data-status="' + esc(rowStatus) + '" data-priority="' + esc(rowPrio) + '">';
+
+    validCols.forEach(function(ci) {
+      var rawText = (row[ci] || '').toString().trim();
+      var val = esc(rawText);
+      var tdAttrs = ' style="border-bottom: 1px solid #E5E7EB; border-right: 1px solid #E5E7EB; padding: 12px 14px;"';
+
+      if (rawText === '' || rawText === '-') {
+        val = '-';
+      } else if (ci === attachmentColIndex) {
+        var urls = [];
+        var hypRegex = /=HYPERLINK\("([^"]+)"/gi;
+        var match;
+        while ((match = hypRegex.exec(rawText)) !== null) {
+          if (/^https?:\/\//i.test(match[1])) urls.push(match[1]);
+        }
+        if (urls.length === 0) {
+          var httpMatches = rawText.match(/https?:\/\/[^\s,"]+/gi);
+          if (httpMatches) urls = httpMatches;
+        }
+        if (urls.length === 1) {
+          val = '<a href="' + esc(urls[0]) + '" target="_blank" rel="noopener noreferrer" style="color:#005A9C;text-decoration:underline;font-weight:600;">View Attachment</a>';
+        } else if (urls.length > 1) {
+          val = urls.map(function(u, idx) {
+            return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:#005A9C;text-decoration:underline;font-weight:600;margin-right:8px;display:inline-block;">File ' + (idx + 1) + '</a>';
+          }).join('');
+        }
+      } else if (ci === statusColIndex) {
+        var sCls = 'badge-' + rawText.toLowerCase().replace(/\s+/g, '-');
+        val = '<span class="badge ' + sCls + '">' + val + '</span>';
+      } else if (ci === priorityColIndex) {
+        var pCls = 'badge-' + rawText.toLowerCase();
+        val = '<span class="badge ' + pCls + '">' + val + '</span>';
+      } else if (ci === descColIndex || ci === resColIndex || ci === titleColIndex) {
+        tdAttrs = ' title="' + esc(rawText) + '" style="border-bottom: 1px solid #E5E7EB; border-right: 1px solid #E5E7EB; padding: 12px 14px; min-width: 240px; max-width: 350px; cursor: help;"';
+        if (rawText.length > 200) {
+          val = esc(rawText.substring(0, 200)) + '...';
+        }
+      }
+
+      html += '<td' + tdAttrs + '>' + val + '</td>';
+    });
+
+    html += '</tr>';
+  });
+
+  html += '</tbody></table></div>';
+  container.innerHTML = html;
+
+  if (currentRaidFilter !== 'all') {
+    var activeFilterBtn = document.querySelector('.raid-filter-btn.active');
+    filterRaidRows(currentRaidFilter, activeFilterBtn);
+  }
 }
 
-function loadUat() {
-  if(tabsLoaded.uat) return;
-  callBackend('getUatPlanData', false, null, function(r) { renderTable(r, 'uatPlanTableContainer', 'No product upgrades planned.'); });
-  callBackend('getUatUsers', false, null, function(r) { renderTable(r, 'userTableContainer', 'No users requested yet.'); });
-  tabsLoaded.uat = true;
+function submitRaid(event) {
+  event.preventDefault();
+  var type      = document.getElementById('raidType').value;
+  var title     = document.getElementById('raidTitle').value.trim();
+  var desc      = document.getElementById('raidDesc').value.trim();
+  var priority  = document.getElementById('raidPriority').value;
+  var email     = document.getElementById('raidEmail').value.trim();
+  var fileInput = document.getElementById('raidFile');
+  var msgEl     = document.getElementById('raidFormMsg');
+  var btn       = document.getElementById('raidSubmitBtn');
+
+  msgEl.className = 'raid-form-msg';
+  msgEl.style.display = 'none';
+
+  if (!type || !title || !desc || !priority || !email) {
+    msgEl.textContent = '⚠ Please fill in all required fields (including Priority and a valid Email).';
+    msgEl.className = 'raid-form-msg error';
+    msgEl.style.display = 'block';
+    return;
+  }
+
+  var files = fileInput.files;
+  if (files.length > 3) {
+    msgEl.textContent = '⚠ You can only upload a maximum of 3 files.';
+    msgEl.className = 'raid-form-msg error';
+    msgEl.style.display = 'block';
+    return;
+  }
+
+  var totalSize = 0;
+  for (var i = 0; i < files.length; i++) {
+    totalSize += files[i].size;
+  }
+  if (totalSize > 10485760) {
+    msgEl.textContent = '⚠ Total file size exceeds the 10MB limit. Please choose smaller files.';
+    msgEl.className = 'raid-form-msg error';
+    msgEl.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  if (files.length > 0) {
+    var filesData = [];
+    var filesProcessed = 0;
+
+    for (var j = 0; j < files.length; j++) {
+      (function(file) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          filesData.push({
+            filename: file.name,
+            mimeType: file.type,
+            bytes: e.target.result.split(',')[1]
+          });
+          filesProcessed++;
+          if (filesProcessed === files.length) {
+            executeRaidSubmission(type, title, desc, priority, email, filesData);
+          }
+        };
+        reader.onerror = function() {
+          btn.disabled = false;
+          btn.textContent = 'Submit Issue';
+          msgEl.textContent = '❌ Could not read attachment: ' + file.name;
+          msgEl.className = 'raid-form-msg error';
+          msgEl.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      })(files[j]);
+    }
+  } else {
+    executeRaidSubmission(type, title, desc, priority, email, []);
+  }
 }
 
-function loadCutover() {
-  if(tabsLoaded.cutover) return;
-  callBackend('getUpgradeCutoverData', false, null, function(r) { renderTable(r, 'cutoverTableContainer', 'No cutover schedule mapped yet.'); tabsLoaded.cutover = true; });
-}
+function executeRaidSubmission(type, title, desc, priority, email, filesData) {
+  var btn   = document.getElementById('raidSubmitBtn');
+  var msgEl = document.getElementById('raidFormMsg');
 
-function loadContacts() {
-  if(tabsLoaded.contacts) return;
-  callBackend('getContactsData', false, null, function(r) { renderTable(r, 'contactsTableContainer', 'No contacts added.'); tabsLoaded.contacts = true; });
-}
-
-function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-function submitRaid(e) {
-  e.preventDefault();
-  var btn = document.getElementById('raidSubmitBtn');
-  var msg = document.getElementById('raidMsg');
-  btn.disabled = true; btn.innerText = "Submitting...";
-  
   var payload = {
-    type: document.getElementById('raidType').value,
-    title: document.getElementById('raidTitle').value,
-    desc: document.getElementById('raidDesc').value,
-    priority: document.getElementById('raidPriority').value,
-    email: document.getElementById('raidEmail').value
+    action: 'submitRaidItem',
+    type: type,
+    title: title,
+    desc: desc,
+    priority: priority,
+    email: email,
+    filesData: filesData
   };
 
-  callBackend('submitRaidItem', true, payload, function(r) {
-    btn.disabled = false; btn.innerText = "Submit Issue";
-    if(r.ok) { closeModal('issueModal'); tabsLoaded.raid=false; loadRaid(); document.getElementById('raidForm').reset(); }
-    else { msg.style.display="block"; msg.style.background="#ffebee"; msg.style.color="#c62828"; msg.innerText="Error: "+r.error; }
+  callBackendPost(payload, function(result) {
+    btn.disabled = false;
+    btn.textContent = 'Submit Issue';
+
+    if (!result || !result.ok) {
+      msgEl.textContent = '❌ Submission failed: ' + ((result && result.error) ? result.error : 'Unknown error');
+      msgEl.className = 'raid-form-msg error';
+      msgEl.style.display = 'block';
+      return;
+    }
+
+    document.getElementById('modalFormContainer').style.display = 'none';
+    document.getElementById('modalSuccessContainer').style.display = 'block';
+
+    tabsLoaded.raid = false;
+    tabsLoaded.home = false;
+
+    var activeTab = document.querySelector('.tab.active');
+    if (activeTab && activeTab.id === 'tab-raid') {
+      loadRaid(true);
+    } else {
+      loadHome(true);
+    }
+  }, function(err) {
+    btn.disabled = false;
+    btn.textContent = 'Submit Issue';
+    msgEl.textContent = '❌ Submission failed: ' + (err ? err.message : 'Unknown error');
+    msgEl.className = 'raid-form-msg error';
+    msgEl.style.display = 'block';
   });
+}
+
+// ==========================================
+// UAT, CUTOVER & CONTACTS TABS
+// ==========================================
+
+function loadUat(forceRefresh) {
+  if (tabsLoaded.uat && !forceRefresh) return;
+  document.getElementById('uatPlanTableContainer').innerHTML = '<div class="loading">Loading UAT plan...</div>';
+  document.getElementById('userTableContainer').innerHTML = '<div class="loading">Loading user access...</div>';
+
+  var planOk = false;
+  var usersOk = false;
+
+  callBackendGet('getUatPlanData', function(r) {
+    renderTable(r, 'uatPlanTableContainer', 'No product upgrades planned.');
+    planOk = !!(r && r.ok);
+    if (planOk && usersOk) tabsLoaded.uat = true;
+  }, function(err) {
+    document.getElementById('uatPlanTableContainer').innerHTML =
+      '<div class="error-state" style="display:block;">' + esc(err.message) + '</div>';
+  }, forceRefresh);
+
+  callBackendGet('getUatUsers', function(r) {
+    renderTable(r, 'userTableContainer', 'No users requested yet.');
+    usersOk = !!(r && r.ok);
+    if (planOk && usersOk) tabsLoaded.uat = true;
+  }, function(err) {
+    document.getElementById('userTableContainer').innerHTML =
+      '<div class="error-state" style="display:block;">' + esc(err.message) + '</div>';
+  }, forceRefresh);
+}
+
+function loadCutover(forceRefresh) {
+  if (tabsLoaded.cutover && !forceRefresh) return;
+  document.getElementById('cutoverTableContainer').innerHTML = '<div class="loading">Loading Cutover Plan...</div>';
+
+  callBackendGet('getUpgradeCutoverData', function(r) {
+    renderTable(r, 'cutoverTableContainer', 'No cutover schedule mapped yet.');
+    if (r && r.ok) tabsLoaded.cutover = true;
+  }, function(err) {
+    document.getElementById('cutoverTableContainer').innerHTML =
+      '<div class="error-state" style="display:block;">' + esc(err.message) + '</div>';
+  }, forceRefresh);
+}
+
+function loadContacts(forceRefresh) {
+  if (tabsLoaded.contacts && !forceRefresh) return;
+  document.getElementById('contactsTableContainer').innerHTML = '<div class="loading">Loading contacts...</div>';
+
+  callBackendGet('getContactsData', function(r) {
+    renderTable(r, 'contactsTableContainer', 'No contacts added.');
+    if (r && r.ok) tabsLoaded.contacts = true;
+  }, function(err) {
+    document.getElementById('contactsTableContainer').innerHTML =
+      '<div class="error-state" style="display:block;">' + esc(err.message) + '</div>';
+  }, forceRefresh);
+}
+
+// ==========================================
+// USER ACCESS & FEEDBACK MODALS
+// ==========================================
+
+function openUserModal() {
+  document.getElementById('userMsg').style.display = 'none';
+  document.getElementById('userModal').style.display = 'flex';
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
 }
 
 function addUserRow() {
   var tbody = document.querySelector('#userEntryTable tbody');
-  if(tbody.children.length >= 10) { alert("Maximum 10 users at a time."); return; }
+  if (tbody.children.length >= 10) {
+    alert('Maximum 10 users at a time.');
+    return;
+  }
   var tr = document.createElement('tr');
-  tr.innerHTML = '<td><input type="text" class="uf-first" required></td><td><input type="text" class="uf-last" required></td><td><input type="email" class="uf-email" required></td><td><input type="text" class="uf-user"></td>';
+  tr.innerHTML =
+    '<td><input type="text" class="uf-first" required></td>' +
+    '<td><input type="text" class="uf-last" required></td>' +
+    '<td><input type="email" class="uf-email" required></td>' +
+    '<td><input type="text" class="uf-user"></td>';
   tbody.appendChild(tr);
 }
 
@@ -637,7 +1672,7 @@ function submitUsers(e) {
   e.preventDefault();
   var btn = document.getElementById('userSubmitBtn');
   var msg = document.getElementById('userMsg');
-  btn.disabled = true; btn.innerText = "Submitting...";
+  msg.style.display = 'none';
 
   var users = [];
   document.querySelectorAll('#userEntryTable tbody tr').forEach(function(r) {
@@ -645,31 +1680,105 @@ function submitUsers(e) {
     var l = r.querySelector('.uf-last').value.trim();
     var m = r.querySelector('.uf-email').value.trim();
     var u = r.querySelector('.uf-user').value.trim();
-    if(f && l && m) users.push({firstName: f, lastName: l, email: m, username: u});
+    if (f && l && m) users.push({ firstName: f, lastName: l, email: m, username: u });
   });
 
-  callBackend('addUserAccess', true, {users: users}, function(r) {
-    btn.disabled = false; btn.innerText = "Submit User Roster";
-    if(r.ok) { 
-      closeModal('userModal'); 
-      document.querySelector('#userEntryTable tbody').innerHTML = '<tr><td><input type="text" class="uf-first" required></td><td><input type="text" class="uf-last" required></td><td><input type="email" class="uf-email" required></td><td><input type="text" class="uf-user"></td></tr>';
-      tabsLoaded.uat=false; loadUat(); 
+  if (users.length === 0) {
+    msg.style.display = 'block';
+    msg.style.background = '#FFEBEE';
+    msg.style.color = '#C62828';
+    msg.textContent = '⚠ Please enter at least one valid user.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  callBackendPost({ action: 'addUserAccess', users: users }, function(r) {
+    btn.disabled = false;
+    btn.textContent = 'Submit User Roster';
+
+    if (r && r.ok) {
+      closeModal('userModal');
+      document.querySelector('#userEntryTable tbody').innerHTML =
+        '<tr>' +
+        '<td><input type="text" class="uf-first" required></td>' +
+        '<td><input type="text" class="uf-last" required></td>' +
+        '<td><input type="email" class="uf-email" required></td>' +
+        '<td><input type="text" class="uf-user"></td>' +
+        '</tr>';
+      tabsLoaded.uat = false;
+      loadUat(true);
     } else {
-      msg.style.display="block"; msg.style.background="#ffebee"; msg.style.color="#c62828"; msg.innerText="Error: "+r.error;
+      msg.style.display = 'block';
+      msg.style.background = '#FFEBEE';
+      msg.style.color = '#C62828';
+      msg.textContent = 'Error: ' + ((r && r.error) ? r.error : 'Submission failed.');
     }
+  }, function(err) {
+    btn.disabled = false;
+    btn.textContent = 'Submit User Roster';
+    msg.style.display = 'block';
+    msg.style.background = '#FFEBEE';
+    msg.style.color = '#C62828';
+    msg.textContent = 'Error: ' + err.message;
   });
 }
 
-window.onload = function() {
-  loadHome();
+function openFeedbackModal() {
+  document.getElementById('feedbackModal').style.display = 'flex';
+  document.getElementById('feedbackStatus').style.display = 'none';
+  document.getElementById('feedbackComment').value = '';
+}
 
-  setTimeout(function() {
-    loadRaid();
-    loadUat();
-    loadCutover();
-    loadContacts();
-  }, 100);
-};
+function closeFeedbackModal() {
+  document.getElementById('feedbackModal').style.display = 'none';
+}
+
+function sendFeedback() {
+  var type = document.getElementById('feedbackType').value;
+  var comment = document.getElementById('feedbackComment').value;
+  var statusDiv = document.getElementById('feedbackStatus');
+  var btn = document.getElementById('feedbackBtn');
+
+  if (!comment.trim()) {
+    statusDiv.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+    statusDiv.textContent = '⚠ Please enter a comment before submitting.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  statusDiv.style.display = 'none';
+
+  callBackendPost({ action: 'submitFeedback', type: type, comment: comment }, function(response) {
+    btn.disabled = false;
+    btn.textContent = 'Submit to Team';
+
+    var isErr = !response || response.ok === false;
+    var respText = typeof response === 'string'
+      ? response
+      : (response.result || response.error || 'Feedback submitted.');
+
+    if (isErr) {
+      statusDiv.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+    } else {
+      statusDiv.style.cssText = 'display:block;background:#e8f5e9;color:#2e7d32;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+      document.getElementById('feedbackComment').value = '';
+      setTimeout(closeFeedbackModal, 2500);
+    }
+    statusDiv.textContent = respText;
+  }, function(err) {
+    btn.disabled = false;
+    btn.textContent = 'Submit to Team';
+    statusDiv.style.cssText = 'display:block;background:#ffebee;color:#c62828;padding:12px 16px;border-radius:6px;font-size:13px;margin-top:14px;';
+    statusDiv.textContent = 'Error: ' + err.message;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  loadHome(false);
+});
 </script>
 </body>
 </html>
